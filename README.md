@@ -18,6 +18,13 @@ Procedural 3D modeling & GPU path-traced rendering gallery built with [bob](http
 | :---: | :---: | :---: |
 | ![Hero](scenes/02-jade-pavilion/renders/hero.png) | ![Bridge](scenes/02-jade-pavilion/renders/bridge.png) | ![Jade](scenes/02-jade-pavilion/renders/jade_variant.png) |
 
+### 03 · Winter Whale Chibi — Collector Figure Showcase (Hybrid AI Mesh + Bob-Pipe Studio)
+> [`scenes/03-whale-chibi/`](scenes/03-whale-chibi/)
+
+| Studio Hero | Face & Hair Macro | Rear Curls & Whale Tail | Glass Cloche Display |
+| :---: | :---: | :---: | :---: |
+| ![Hero](scenes/03-whale-chibi/renders/hero.png) | ![Closeup](scenes/03-whale-chibi/renders/closeup.png) | ![Back](scenes/03-whale-chibi/renders/back.png) | ![Dome](scenes/03-whale-chibi/renders/dome.png) |
+
 ## Repository Layout
 
 ```text
@@ -28,7 +35,8 @@ bob-3d-studio/
 │   └── render.ps1            # Check geometry, render preview/HD/GIF, or export GLB
 └── scenes/
     ├── 01-bronze-pavilion/   # Museum vitrine patinated bronze pavilion (scene.pipe, renders/, models/)
-    └── 02-jade-pavilion/     # Polychrome & carved jade waterscape pavilion (scene.pipe, renders/, models/)
+    ├── 02-jade-pavilion/     # Polychrome & carved jade waterscape pavilion (scene.pipe, renders/, models/)
+    └── 03-whale-chibi/       # Hybrid AI-sculpted collector figure + Bob-Pipe snow-wave stand & glass dome
 ```
 
 ## Quick Start

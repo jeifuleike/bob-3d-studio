@@ -4,6 +4,10 @@ assets/textures/*.hdr
 assets/textures/*.jpg
 assets/textures/*.exr
 
+# Heavy raw 3D generation sources & archives (keep locally, do not bloat Git)
+scenes/**/source/
+*.zip
+
 # Intermediate renders & temporary exports (curated models in scenes/*/models/*.glb are tracked)
 **/out/
 **/preview_*.png

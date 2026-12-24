@@ -1,0 +1,110 @@
+# 03 · Winter Whale Chibi — Collector Figure Showcase
+# Hybrid workflow: AI-sculpted high-poly character mesh (1.99M tris, UV PBR)
+# + Bob-Pipe parametric snow-wave display stand, snowflake crystals, dome & studio lighting.
+# cam_mode: 0 = studio hero front, 1 = face/hair/snowflake macro,
+#           2 = rear 3/4 (whale tail & curls), 3 = glass display dome showcase
+cam_mode = 0
+
+# === Shared Dimensions (metres, degrees, Z up) ===
+base_h = 0.028
+fig_scale = 0.170
+# Adjust yaw if imported OBJ faces +y/+x instead of -y (checked in preview)
+fig_yaw = 0
+
+# === 1. Collector Figure (Imported High-Poly OBJ + UV PBR Maps) ===
+# Note: OBJ is Y-up (y=0..1.095), yup=true converts to Z-up with feet at z=0
+figure = (
+    load("source/whale_chibi.obj", yup=true)
+    | scale(fig_scale)
+    | rot(0, 0, fig_yaw)
+    | move(0.0, 0.0, base_h - 0.001)
+    | mat("plastic",
+          texture="source/albedo.png",
+          rough_tex="source/roughness.png",
+          normal_tex="source/normal.png",
+          bump=0.55,
+          roughness=0.52,
+          subsurface=0.08,
+          sss_radius=0.003)
+)
+
+# === 2. Parametric Winter Sea & Snowflake Collector Base ===
+# Midnight-navy lacquered stepped circular plinth
+_plinth_prof = [
+    (0.001, 0.0), (0.098, 0.0), (0.100, 0.004), (0.094, 0.009),
+    (0.092, 0.017), (0.096, 0.021), (0.094, 0.025), (0.088, 0.025), (0.001, 0.025)
+]
+figure_base = revolve(_plinth_prof, segs=64) | mat("lacquer", color="#18233a", roughness=0.22, clearcoat=0.65, wear=0.03)
+
+# Frosted pale-ice crystal top deck (clean translucent frost without dark ripple artifacts)
+_ice_deck = cyl(0.089, 0.0045, segs=64) | bevel(top_rim, 0.0012, segs=3) | move(0, 0, base_h - 0.0015)
+ice_deck = _ice_deck | mat("marble", color="#d2e4f5", color2="#9fbfe0", shader="marble", scale=18, roughness=0.28, clearcoat=0.45, subsurface=0.35, sss_radius=0.008)
+
+# Brushed silver-champagne accent ring around the stepped waist & top rim
+_ring_waist = torus(0.093, 0.0014, segs=64) | move(0, 0, 0.013)
+_ring_top = torus(0.090, 0.0012, segs=64) | move(0, 0, base_h + 0.0005)
+base_silver_trim = join([_ring_waist, _ring_top]) | mat("chrome", color="#dce6f2", metallic=0.95, roughness=0.18, aniso=0.45)
+
+# Six precision-modeled 6-fold snowflake crystals scattered around the frosted ice deck
+def snowflake(r) = join([
+    box(r*2.0, r*0.16, 0.0016) | radial(3),
+    box(r*0.75, r*0.13, 0.0016) | rot(0, 0, 48) | move(r*0.58, 0, 0) | radial(6),
+    box(r*0.75, r*0.13, 0.0016) | rot(0, 0, -48) | move(r*0.58, 0, 0) | radial(6),
+    polygon(6, r*0.30, 0.0018),
+])
+_flake_specs = [
+    (-0.064, -0.042, 0.011, 15),
+    (0.062, -0.046, 0.012, 42),
+    (0.072, 0.025, 0.0095, 8),
+    (-0.070, 0.032, 0.010, 28),
+    (0.022, 0.070, 0.009, 55),
+    (-0.032, 0.068, 0.0085, 12),
+]
+snowflakes = join([
+    snowflake(r) | rot(0, 0, a) | move(x, y, base_h + 0.0014)
+    for (x, y, r, a) in _flake_specs
+]) | mat("chrome", color="#e8f3ff", metallic=0.82, roughness=0.16, clearcoat=0.6)
+
+# Front angled collector nameplate
+_plq_body = box(0.056, 0.018, 0.003) | bevel(all, 0.0008, segs=2) | rot(36, 0, 0) | move(0, -0.098, 0.012)
+_plq_txt = text3d("WHALE CHIBI", size=0.0046, depth=0.0009) | rot(36, 0, 0) | move(0, -0.0992, 0.0138)
+plaque_bg = _plq_body | mat("lacquer", color="#162138", roughness=0.25, clearcoat=0.5)
+plaque_txt = _plq_txt | mat("chrome", color="#e6eef8", metallic=0.95, roughness=0.18)
+
+# Optional clear cylindrical museum display cloche dome (shown in cam_mode == 3)
+_dome_r = 0.095
+_dome_h = 0.235
+_dome_outer = (cyl(_dome_r, _dome_h - _dome_r, segs=64) | move(0, 0, base_h + (_dome_h - _dome_r)/2)) + (sphere(_dome_r) | move(0, 0, base_h + _dome_h - _dome_r))
+_dome_inner = (cyl(_dome_r - 0.0025, _dome_h - _dome_r, segs=64) | move(0, 0, base_h + (_dome_h - _dome_r)/2 - 0.002)) + (sphere(_dome_r - 0.0025) | move(0, 0, base_h + _dome_h - _dome_r))
+_dome_geom = (_dome_outer - _dome_inner) if cam_mode == 3 else (box(0.001, 0.001, 0.001) | move(0, 0, -10))
+glass_dome = _dome_geom | mat("glass", color="#f2f8ff", transmission=0.97, ior=1.50, roughness=0.006, depth=0.35)
+
+# === 3. Smooth Seamless Studio Paper Backdrop & Collector Figure Lighting ===
+_cyc_prof = [
+    (0.001, -0.004), (0.80, -0.004), (0.98, 0.03), (1.12, 0.14), (1.20, 0.35), (1.24, 0.90),
+    (1.26, 0.90), (1.26, 0.35), (1.15, 0.12), (0.99, 0.01), (0.80, -0.02), (0.001, -0.02)
+]
+# Smooth matte studio backdrop paper (no woven fabric grid)
+studio_cyclorama = revolve(_cyc_prof, segs=64) | mat("plastic", color="#b8c8db", roughness=0.92)
+
+_cam_pos = (
+    (0.04, -0.52, 0.165) if cam_mode == 0 else
+    (0.02, -0.29, 0.150) if cam_mode == 1 else
+    (-0.26, 0.42, 0.175) if cam_mode == 2 else
+    (0.15, -0.60, 0.210)
+)
+_cam_look = (
+    (0.0, 0.0, 0.110) if cam_mode == 0 else
+    (0.0, 0.0, 0.142) if cam_mode == 1 else
+    (0.0, 0.0, 0.105) if cam_mode == 2 else
+    (0.0, 0.0, 0.132)
+)
+camera(_cam_pos, _cam_look, fov=(34 if cam_mode != 1 else 30), aperture=(0.0020 if cam_mode == 1 else 0.0010))
+
+world(hdri="../../assets/textures/studio.hdr", rotation=25, strength=0.42)
+# Sculpted 3-point figure photography lighting (rich saturation, soft shadows, crisp hair rim)
+light("area", at=(-0.48, -0.55, 0.56), look=(0.0, 0.0, 0.12), color="#fff6ea", power=19, size=(0.55, 0.55))
+light("area", at=(0.52, -0.35, 0.36), look=(0.0, 0.0, 0.12), color="#bddaff", power=9, size=(0.50, 0.50))
+light("area", at=(0.15, 0.58, 0.48), look=(0.0, 0.0, 0.14), color="#e8f3ff", power=22, size=(0.55, 0.40))
+
+photo(size=(720, 720), spp=24, bounces=8, denoise=true, tonemap=agx, exposure=-0.52, round=0.0003, bloom=0.04, lens=0.06, ground=false)
