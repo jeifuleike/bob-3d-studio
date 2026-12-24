@@ -21,9 +21,9 @@ Procedural 3D modeling & GPU path-traced rendering gallery built with [bob](http
 ### 03 · Winter Whale Chibi — Collector Figure Showcase (Hybrid AI Mesh + Bob-Pipe Studio)
 > [`scenes/03-whale-chibi/`](scenes/03-whale-chibi/)
 
-| Studio Hero | Face & Hair Macro | Rear Curls & Whale Tail | Glass Cloche Display |
+| 360° Turntable | Studio Hero | Face & Hair Macro | Glass Cloche Display |
 | :---: | :---: | :---: | :---: |
-| ![Hero](scenes/03-whale-chibi/renders/hero.png) | ![Closeup](scenes/03-whale-chibi/renders/closeup.png) | ![Back](scenes/03-whale-chibi/renders/back.png) | ![Dome](scenes/03-whale-chibi/renders/dome.png) |
+| ![Turntable](scenes/03-whale-chibi/renders/turntable.gif) | ![Hero](scenes/03-whale-chibi/renders/hero.png) | ![Closeup](scenes/03-whale-chibi/renders/closeup.png) | ![Dome](scenes/03-whale-chibi/renders/dome.png) |
 
 ## Repository Layout
 

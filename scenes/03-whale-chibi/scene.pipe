@@ -2,7 +2,8 @@
 # Hybrid workflow: AI-sculpted high-poly character mesh (1.99M tris, UV PBR)
 # + Bob-Pipe parametric snow-wave display stand, snowflake crystals, dome & studio lighting.
 # cam_mode: 0 = studio hero front, 1 = face/hair/snowflake macro,
-#           2 = rear 3/4 (whale tail & curls), 3 = glass display dome showcase
+#           2 = rear 3/4 (whale tail & curls), 3 = glass display dome showcase,
+#           4 = 360 turntable animation
 cam_mode = 0
 
 # === Shared Dimensions (metres, degrees, Z up) ===
@@ -87,17 +88,20 @@ _cyc_prof = [
 # Smooth matte studio backdrop paper (no woven fabric grid)
 studio_cyclorama = revolve(_cyc_prof, segs=64) | mat("plastic", color="#b8c8db", roughness=0.92)
 
+_orbit = radians(-90 + 360 * (frame / max(1, frames)))
 _cam_pos = (
     (0.04, -0.52, 0.165) if cam_mode == 0 else
     (0.02, -0.29, 0.150) if cam_mode == 1 else
     (-0.26, 0.42, 0.175) if cam_mode == 2 else
-    (0.15, -0.60, 0.210)
+    (0.15, -0.60, 0.210) if cam_mode == 3 else
+    (0.52 * cos(_orbit), 0.52 * sin(_orbit), 0.165)
 )
 _cam_look = (
     (0.0, 0.0, 0.110) if cam_mode == 0 else
     (0.0, 0.0, 0.142) if cam_mode == 1 else
     (0.0, 0.0, 0.105) if cam_mode == 2 else
-    (0.0, 0.0, 0.132)
+    (0.0, 0.0, 0.132) if cam_mode == 3 else
+    (0.0, 0.0, 0.112)
 )
 camera(_cam_pos, _cam_look, fov=(34 if cam_mode != 1 else 30), aperture=(0.0020 if cam_mode == 1 else 0.0010))
 
