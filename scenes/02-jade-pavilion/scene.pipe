@@ -1,0 +1,510 @@
+# Imperial Double-Eave Octagonal Pavilion in Jade, Rosewood & Waterscape
+# Museum-grade craft build (Bob-Pipe: metres, degrees, Z up)
+# style: 0 = museum polychrome (cinnabar lacquer, peacock glaze, white marble, aged bronze)
+#        1 = carved imperial jade (white/celadon/emerald/amber jade + aged gold)
+# cam_mode: 0 hero, 1 roof/plaque/dougong macro, 2 bridge/lotus/pond close-up, 3 high overview, 4 turntable
+style = 0
+cam_mode = 0
+
+# === Layout ===
+px = 0.048
+py = 0.028
+pav_rot = -52
+basin_z0 = 0.022
+water_z = 0.047
+plinth_top = 0.058
+plat_z0 = 0.068
+plat_top = 0.114
+col_h = 0.152
+eave1_z = plat_top + col_h
+
+# === Geometry Helpers ===
+def rrect(w, d, r, n=6) = [
+    (w/2 - r + r*cos(radians(a)), d/2 - r + r*sin(radians(a))) for a in linspace(0, 90, n)
+] + [
+    (-w/2 + r + r*cos(radians(a)), d/2 - r + r*sin(radians(a))) for a in linspace(90, 180, n)
+] + [
+    (-w/2 + r + r*cos(radians(a)), -d/2 + r + r*sin(radians(a))) for a in linspace(180, 270, n)
+] + [
+    (w/2 - r + r*cos(radians(a)), -d/2 + r + r*sin(radians(a))) for a in linspace(270, 360, n)
+]
+
+# Natural sloped boulder/cliff rock (layered crags, never flat-topped cylinders)
+def peak_ring(r, z, dx, dy, sd) = [
+    (dx + r*(0.65 + 0.48*rand(i, sd))*cos(radians(i*45 + 15*rand(i, sd + 1))),
+     dy + r*(0.65 + 0.48*rand(i, sd + 2))*sin(radians(i*45 + 15*rand(i, sd + 1))), z)
+    for i in range(8)
+]
+def scholar_peak(h, r, sd, lean, la) = loft([
+    peak_ring(r*1.12, 0.0, 0.0, 0.0, sd),
+    peak_ring(r*0.95, h*0.28, r*0.10, -r*0.06, sd + 11),
+    peak_ring(r*0.78, h*0.56, -r*0.08, r*0.10, sd + 23),
+    peak_ring(r*0.48, h*0.82, r*0.06, r*0.05, sd + 37),
+    peak_ring(r*0.16, h*0.95, r*0.10, -r*0.04, sd + 49),
+    peak_ring(0.0025, h, r*0.12, -r*0.02, sd + 61),
+], closed=false) | flat() | rot(lean, 0, la)
+
+# Low natural shoreline rock (sloped crown, craggy sides)
+def shore_rock(rx, ry, h, sd, ang) = loft([
+    peak_ring(1.0, 0.0, 0.0, 0.0, sd),
+    peak_ring(0.92, h*0.48, 0.06, -0.04, sd + 7),
+    peak_ring(0.66, h*0.84, -0.04, 0.06, sd + 13),
+    peak_ring(0.24, h, 0.02, 0.02, sd + 19),
+], closed=false) | scale(rx, ry, 1.0) | flat() | rot(0, 0, ang)
+
+# Sweeping curved octagonal roof surface point helper
+def roof_pt(k, s, u, r0, r1, z0, z1, sag, lift, flare) = (
+    ((r0 + (r1 - r0)*u + flare*(u**2.4)*(s**2)) * ((1 - s)/2 * cos(radians(22.5 + k*45)) + (1 + s)/2 * cos(radians(67.5 + k*45)))),
+    ((r0 + (r1 - r0)*u + flare*(u**2.4)*(s**2)) * ((1 - s)/2 * sin(radians(22.5 + k*45)) + (1 + s)/2 * sin(radians(67.5 + k*45)))),
+    (z0 - (z0 - z1)*(1 - (max(0.0, 1.0 - u))**1.68) - sag*sin(pi*min(1.0, u)) + lift*(u**2.7)*(s**2))
+)
+def roof_ring(u, r0, r1, z0, z1, sag, lift, flare, dz=0) = [
+    (p[0], p[1], p[2] + dz)
+    for k in range(8) for j in range(4)
+    for p in [roof_pt(k, -1.0 + 0.5*j, u, r0, r1, z0, z1, sag, lift, flare)]
+]
+
+# Jade material presets (style == 1)
+def jade(p, c, c2, sc, rad=0.008) = p | mat("jade", color=c, color2=c2, shader="marble", scale=18, roughness=0.14, rough_var=0.15, clearcoat=0.55, subsurface=0.85, sss_radius=rad, sss_color=sc, dirt=0.18)
+def jW(p) = jade(p, "#ebe5d5", "#d4ccb6", "#f0dfc0", 0.010)
+def jH(p) = jade(p, "#cfa358", "#e5ca90", "#c48428", 0.008)
+def jG(p) = jade(p, "#347a52", "#8ec49e", "#247844", 0.008)
+def jD(p) = jade(p, "#354c3e", "#6a8774", "#264d36", 0.006)
+def jR(p) = jade(p, "#b83c26", "#e07e64", "#b8341c", 0.005)
+
+# === 1. Carved Rosewood Plinth with Cloud Feet, Recessed Panels & Aged Bronze Corners ===
+_foot_prof = [(0.001, 0.0), (0.018, 0.0), (0.023, 0.003), (0.021, 0.007), (0.016, 0.011), (0.024, 0.015), (0.029, 0.019), (0.001, 0.019)]
+_foot = revolve(_foot_prof, segs=24)
+plinth_feet = join([_foot | move(sx*0.278, sy*0.192, 0.0) for sx in (-1, 1) for sy in (-1, 1)]) | mat("walnut", color="#22100a", roughness=0.34, rough_var=0.18, clearcoat=0.35, wear=0.08, dirt=0.25)
+
+_outer_bot = extrude2d(rrect(0.664, 0.494, 0.036), z0=0.015, z1=0.025)
+_outer_waist = extrude2d(rrect(0.638, 0.468, 0.033), z0=0.023, z1=0.045)
+_outer_lip = extrude2d(rrect(0.668, 0.498, 0.037), z0=0.043, z1=plinth_top)
+_basin_cut = extrude2d(rrect(0.596, 0.426, 0.027), z0=basin_z0, z1=plinth_top + 0.01)
+# Decorative carved waist panels (Kai-guang moldings) on front & sides
+_waist_panels = [
+    box(0.115, 0.005, 0.012) | move(sx*0.175, sy*0.235, 0.034)
+    for sx in (-1, 1) for sy in (-1, 1)
+] + [
+    box(0.005, 0.145, 0.012) | move(sx*0.320, 0.0, 0.034)
+    for sx in (-1, 1)
+]
+plinth_body = join([(_outer_bot + _outer_waist + _outer_lip) - _basin_cut] + _waist_panels) | mat("walnut", color="#2e160d", color2="#1c0d07", shader="wood", scale=14, roughness=0.32, rough_var=0.22, clearcoat=0.38, wear=0.08, dirt=0.24)
+
+# Aged bronze trim, inner lip inlay & four corner brackets
+_trim_o = extrude2d(rrect(0.642, 0.472, 0.034), z0=0.032, z1=0.0355)
+_trim_i = extrude2d(rrect(0.632, 0.462, 0.032), z0=0.030, z1=0.0375)
+_rim_o = extrude2d(rrect(0.610, 0.440, 0.029), z0=plinth_top - 0.001, z1=plinth_top + 0.0012)
+_rim_i = extrude2d(rrect(0.604, 0.434, 0.028), z0=plinth_top - 0.002, z1=plinth_top + 0.002)
+brass_trim = join([_trim_o - _trim_i, _rim_o - _rim_i]) | mat("brass", color="#bd9548", roughness=0.32, rough_var=0.18, aniso=0.5, wear=0.12, dirt=0.30)
+
+plaque = join([
+    box(0.120, 0.006, 0.018) | bevel(all, 0.0015, segs=3) | move(0, -0.237, 0.034),
+    text3d("JADE PAVILION", size=0.0078, depth=0.0020) | rot(90, 0, 0) | move(0, -0.241, 0.034)
+]) | mat("gold", color="#cfa652", roughness=0.28, aniso=0.35, wear=0.10, dirt=0.25)
+
+# Natural organic undulating pond bed (using real heightfield terrain!)
+_bed_terrain = terrain(0.590, 0.420, 0.014, res=48, seed=7, octaves=5, ridged=false, falloff=0.15) | move(0, 0, basin_z0 - 0.002)
+pond_bed = (_bed_terrain | mat("stone", color="#3a453b", color2="#202822", shader="noise", scale=32, roughness=0.92)) if style == 0 else (_bed_terrain | mat("stone", color="#223028", color2="#141e18", shader="noise", scale=32, roughness=0.92))
+
+_water = extrude2d(rrect(0.602, 0.432, 0.027), z0=basin_z0 + 0.004, z1=water_z)
+water = (_water | mat("water", color="#4e9482", depth=0.085, ior=1.33, roughness=0.025, shader="ripple", scale=9, bump=0.55)) if style == 0 else (_water | mat("jade", color="#569473", subsurface=0.65, sss_radius=0.009, sss_color="#387f56", roughness=0.14, clearcoat=0.55, shader="ripple", scale=8, bump=1.4))
+
+# === 2. Natural Sloped Rockery, Craggy Island & Pointed Scholar Peaks ===
+# Main island rock mound built from real ridged terrain + interlocking natural shore rocks
+_isl_core = (terrain(0.35, 0.32, 0.044, res=48, seed=19, octaves=5, ridged=true, falloff=0.35) | move(px, py, basin_z0 + 0.008))
+_isl_shelf = (polygon(12, 0.148, 0.044) | bevel(top_rim, 0.014, segs=3) | rot(0, 0, 15) | move(px, py, basin_z0 + 0.024))
+_shore_specs = [
+    (px + 0.142, py + 0.055, 0.046, 0.038, 0.048, 11, 25),
+    (px + 0.115, py + 0.118, 0.052, 0.042, 0.052, 17, 65),
+    (px - 0.025, py + 0.142, 0.055, 0.040, 0.046, 23, 105),
+    (px - 0.132, py + 0.095, 0.048, 0.042, 0.044, 29, 150),
+    (px - 0.148, py + 0.012, 0.046, 0.036, 0.042, 31, 195),
+    (px + 0.088, py - 0.125, 0.050, 0.038, 0.042, 37, 290),
+    (px + 0.148, py - 0.042, 0.048, 0.040, 0.045, 41, 330),
+    # Natural rocky cliff for bonsai pine
+    (0.242, 0.135, 0.058, 0.046, 0.082, 53, 40),
+    (0.258, 0.115, 0.042, 0.036, 0.062, 59, 120),
+    # Natural craggy embankment for bridge landing (replaces flat thick disc!)
+    (-0.215, -0.158, 0.052, 0.042, 0.048, 61, 30),
+    (-0.242, -0.132, 0.036, 0.030, 0.040, 67, 85),
+    (-0.188, -0.178, 0.032, 0.026, 0.034, 71, 140),
+]
+_shores = [shore_rock(rx, ry, h, sd, ang) | move(x, y, basin_z0) for (x, y, rx, ry, h, sd, ang) in _shore_specs]
+_stones = join([_isl_core, _isl_shelf] + _shores)
+rockery = (_stones | mat("stone", color="#58544c", color2="#32302c", shader="marble", scale=26, roughness=0.86, rough_var=0.22, dirt=0.52)) if style == 0 else jD(_stones)
+
+# Dramatic layered scholar peaks (Shisun mountain cluster in left pond & behind pine)
+_peaks = join([
+    scholar_peak(0.155, 0.024, 101, 5, 28) | move(-0.218, 0.108, basin_z0),
+    scholar_peak(0.105, 0.019, 107, -9, 118) | move(-0.245, 0.082, basin_z0),
+    scholar_peak(0.068, 0.016, 113, 11, 205) | move(-0.192, 0.134, basin_z0),
+    scholar_peak(0.138, 0.022, 127, -6, 65) | move(0.266, 0.165, basin_z0),
+    scholar_peak(0.088, 0.016, 131, 9, 152) | move(0.275, 0.136, basin_z0),
+])
+taihu_stones = (_peaks | mat("stone", color="#6a675f", color2="#3d3c37", shader="marble", scale=24, roughness=0.80, rough_var=0.20, dirt=0.48)) if style == 0 else jD(_peaks)
+
+# Fine granular moss tufts nestled in rock crevices
+def moss_cluster(cx, cy, cz, s=1.0) = join([
+    icosphere(0.0055*s, 1) | scale(1.3, 1.0, 0.45) | flat() | move(cx + 0.007*s*cos(radians(i*72)), cy + 0.006*s*sin(radians(i*72)), cz + 0.001*rand(i, 3))
+    for i in range(5)
+])
+_moss = join([
+    moss_cluster(px + 0.135, py + 0.060, 0.062, 1.3),
+    moss_cluster(px - 0.125, py + 0.095, 0.060, 1.2),
+    moss_cluster(px + 0.090, py - 0.122, 0.058, 1.1),
+    moss_cluster(0.238, 0.132, 0.098, 1.3),
+    moss_cluster(-0.228, -0.145, 0.058, 1.1),
+])
+moss = (_moss | mat("moss", color="#3e5e2c", color2="#5b7a3c", shader="noise", scale=110, roughness=0.95)) if style == 0 else jG(_moss)
+
+# === 3. Carved White Marble Arch Bridge ===
+_br_L = 0.138
+_br_W = 0.044
+_br_rise = 0.031
+_br_ra = 0.031
+_br_ang = 38
+_br_cx = px - 0.244*cos(radians(_br_ang))
+_br_cy = py - 0.244*sin(radians(_br_ang))
+def ztop(u) = plat_z0 + _br_rise*(1 - (2*u/_br_L)**2)
+
+_br_prof = [(u, ztop(u)) for u in linspace(-_br_L/2, _br_L/2, 24)] + [
+    (_br_L/2, basin_z0), (_br_ra, basin_z0)
+] + [
+    (_br_ra*cos(radians(a)), 0.052 + _br_ra*sin(radians(a))) for a in linspace(0, 180, 19)
+] + [
+    (-_br_ra, basin_z0), (-_br_L/2, basin_z0)
+]
+_br_body = extrude2d([_br_prof[len(_br_prof) - 1 - i] for i in range(len(_br_prof))], _br_W) | rot(90, 0, 0) | move(0, _br_W/2, 0)
+def parapet(side) = extrude2d(
+    [(u, ztop(u) - 0.002) for u in linspace(-_br_L/2 + 0.004, _br_L/2 - 0.004, 20)]
+    + [(u, ztop(u) + 0.013) for u in linspace(_br_L/2 - 0.004, -_br_L/2 + 0.004, 20)],
+    0.0032) | rot(90, 0, 0) | move(0, side*(_br_W/2 - 0.0016) + 0.0016, 0)
+_br_rails = [tube([(u, side*(_br_W/2 - 0.0016), ztop(u) + 0.0145) for u in linspace(-_br_L/2 + 0.004, _br_L/2 - 0.004, 20)], r=0.0022, segs=10) for side in (-1, 1)]
+_br_post = revolve([(0.0005, 0.0), (0.0033, 0.0), (0.0033, 0.018), (0.0044, 0.0195), (0.0025, 0.0215), (0.0035, 0.0245), (0.0004, 0.028)], segs=14)
+_br_posts = [_br_post | move(u, side*(_br_W/2 - 0.0016), ztop(u) - 0.001) for u in linspace(-_br_L/2 + 0.006, _br_L/2 - 0.006, 5) for side in (-1, 1)]
+_br_steps = [box(0.0024, _br_W - 0.008, 0.0018) | move(u, 0, ztop(u) + 0.0005) for u in linspace(-_br_L/2 + 0.010, _br_L/2 - 0.010, 12)]
+_br_key = [box(0.011, 0.002, 0.012) | move(0, side*(_br_W/2 + 0.0005), 0.052 + _br_ra + 0.004) for side in (-1, 1)]
+
+_bridge = join([_br_body, parapet(-1), parapet(1)] + _br_rails + _br_posts + _br_steps + _br_key) | rot(0, 0, _br_ang) | move(_br_cx, _br_cy, 0)
+bridge = (_bridge | mat("marble", color="#dcd5c5", color2="#bfb7a5", shader="marble", scale=26, roughness=0.42, rough_var=0.18, subsurface=0.22, sss_radius=0.007, dirt=0.26)) if style == 0 else jW(_bridge)
+
+# === 4. Sculpted Lotus Pads with Radial Veins, Upright Lotus Blossoms & Koi ===
+def lotus_pad(r) = join([
+    (revolve([(0.0005, 0.0), (r*0.50, 0.0004), (r*0.85, 0.0024), (r, 0.0048), (r*0.95, 0.0052), (r*0.50, 0.0018), (0.0005, 0.0012)], segs=32)
+     - (box(r*1.1, r*0.14, 0.018) | move(r*0.55, 0, 0.002))),
+    # Delicate raised radial leaf veins
+    join([cyl(0.00045, r*0.86, axis="x", segs=6) | move(r*0.43, 0, 0.0016) | rot(0, -3.5, 22 + i*31.5) for i in range(11)])
+]) | scale(1.0, 0.94, 1.0)
+
+_floating = [(0.005, -0.172, 0.026, 25), (0.088, -0.182, 0.022, 140), (0.168, -0.170, 0.030, 210), (0.240, -0.170, 0.024, 75),
+             (-0.042, -0.190, 0.019, 310), (-0.175, 0.022, 0.028, 15), (-0.248, 0.040, 0.022, 185), (-0.162, 0.148, 0.026, 95), (-0.252, -0.058, 0.021, 260)]
+_standing = [(0.125, -0.178, 0.022, 0.028, 40), (-0.212, 0.002, 0.024, 0.034, 200), (-0.262, 0.132, 0.020, 0.030, 120)]
+_pads = join(
+    [lotus_pad(r) | rot(0, 0, a) | move(x, y, water_z + 0.0003) for (x, y, r, a) in _floating]
+    + [lotus_pad(r) | scale(1, 1, 2.2) | rot(14, 0, a) | move(x, y, water_z + h) for (x, y, r, h, a) in _standing]
+    + [tube([(x, y, water_z - 0.006), (x + 0.002, y + 0.001, water_z + h*0.5), (x, y, water_z + h)], r=0.0010, segs=6) for (x, y, r, h, a) in _standing]
+)
+lotus_pads = (_pads | mat("leaf", color="#336b3e", color2="#4f884f", shader="noise", scale=50, roughness=0.48, rough_var=0.20, subsurface=0.22, sss_radius=0.004)) if style == 0 else jG(_pads)
+
+def lotus_flower(s) = join([
+    sphere(0.0078*s) | scale(0.55, 1.35, 0.25) | rot(36, 0, 0) | move(0, 0.0095*s, 0.0045*s) | radial(8),
+    sphere(0.0068*s) | scale(0.52, 1.25, 0.25) | rot(56, 0, 0) | move(0, 0.0068*s, 0.0062*s) | radial(8) | rot(0, 0, 22.5),
+    sphere(0.0052*s) | scale(0.48, 1.05, 0.25) | rot(72, 0, 0) | move(0, 0.0038*s, 0.0072*s) | radial(6)
+])
+def lotus_bud(s) = sphere(0.006*s) | scale(0.65, 0.65, 1.45) | move(0, 0, 0.007*s)
+_flowers_spec = [(0.052, -0.168, 0.044, 1.45), (-0.198, 0.075, 0.032, 1.28), (0.168, -0.170, 0.003, 1.0)]
+_buds_spec = [(0.082, -0.162, 0.034, 1.1), (-0.178, 0.052, 0.026, 1.0)]
+_flowers = join(
+    [lotus_flower(s) | move(x, y, water_z + h) for (x, y, h, s) in _flowers_spec]
+    + [lotus_bud(s) | move(x, y, water_z + h) for (x, y, h, s) in _buds_spec]
+    + [tube([(x, y, water_z - 0.006), (x - 0.002, y, water_z + h*0.5), (x, y, water_z + h)], r=0.0010, segs=6) for (x, y, h, s) in _flowers_spec if h > 0.01]
+    + [tube([(x, y, water_z - 0.006), (x + 0.001, y, water_z + h*0.5), (x, y, water_z + h)], r=0.0009, segs=6) for (x, y, h, s) in _buds_spec]
+)
+lotus_flowers = (_flowers | mat("petal", color="#f4c7d2", roughness=0.38, subsurface=0.65, sss_radius=0.007, sss_color="#ff8aa4")) if style == 0 else jade(_flowers, "#f6e4e2", "#fbf1ee", "#f0b8b8", 0.008)
+lotus_cores = join([sphere(0.0034*s) | scale(1, 1, 0.7) | move(x, y, water_z + h + 0.0065*s) for (x, y, h, s) in _flowers_spec]) | mat("gold", color="#e5bc4a", roughness=0.4)
+
+def koi(s) = join([
+    sphere(0.005*s) | scale(2.4, 0.65, 0.55),
+    cone(0.0022*s, 0.0045*s, 0.008*s, segs=8) | scale(1.0, 0.35, 1.0) | rot(0, 90, 0) | move(-0.013*s, 0, 0),
+    sphere(0.0025*s) | scale(1.2, 0.5, 0.2) | rot(0, 0, 35) | move(0.002*s, 0.004*s, -0.001*s),
+    sphere(0.0025*s) | scale(1.2, 0.5, 0.2) | rot(0, 0, -35) | move(0.002*s, -0.004*s, -0.001*s),
+])
+_koi = join([
+    koi(1.4) | rot(0, 0, 175) | move(0.120, -0.192, water_z - 0.003),
+    koi(1.3) | rot(0, 0, 30) | move(-0.048, -0.150, water_z - 0.003),
+    koi(1.2) | rot(0, 0, 100) | move(-0.212, -0.038, water_z - 0.003),
+])
+koi_fish = (_koi | mat("koi", color="#e6501e", color2="#fff4ea", shader="noise", scale=110, roughness=0.25, clearcoat=0.6)) if style == 0 else jR(_koi)
+
+# === 5. Octagonal White Marble Sumeru Platform, Stairs, Carved Balustrade & Furniture ===
+_oct_r = 0.136
+_apothem = _oct_r * cos(radians(22.5))
+_stair_w = 0.060
+_stairs = [box(_stair_w, 0.015, plat_z0 + (5 - i)*0.0092 - basin_z0) | move(0, -_apothem - 0.006 - i*0.011, (basin_z0 + plat_z0 + (5 - i)*0.0092)/2) for i in range(5)]
+_cheek_pts = [(-_apothem, plat_top), (-_apothem - 0.0575, plat_z0 + 0.008), (-_apothem - 0.0575, basin_z0), (-_apothem, basin_z0)]
+_cheek_l = extrude2d(_cheek_pts, 0.008) | rot(90, 0, 90) | move(-_stair_w/2 - 0.004, 0, 0)
+_cheek_r = extrude2d(_cheek_pts, 0.008) | rot(90, 0, 90) | move(_stair_w/2 + 0.004, 0, 0)
+
+_bal_r = 0.126
+_bal_post = revolve([(0.0005, 0.0), (0.0052, 0.0), (0.0052, 0.030), (0.0065, 0.032), (0.0038, 0.0345), (0.0054, 0.038), (0.0030, 0.042), (0.0005, 0.045)], segs=14)
+_bal_posts = [_bal_post | move(_bal_r*cos(radians(22.5 + k*45)), _bal_r*sin(radians(22.5 + k*45)), plat_top) for k in range(8)]
+_side_len = 2*_bal_r*sin(radians(22.5)) - 0.008
+_side_apo = _bal_r*cos(radians(22.5))
+def bal_panel(ang) = join([
+    box(_side_len, 0.0062, 0.005) | move(0, 0, plat_top + 0.029),
+    box(_side_len, 0.0082, 0.006) | move(0, 0, plat_top + 0.003),
+    box(_side_len, 0.0045, 0.003) | move(0, 0, plat_top + 0.016),
+    join([box(0.0032, 0.0040, 0.024) | move(u, 0, plat_top + 0.016) for u in linspace(-_side_len*0.39, _side_len*0.39, 7)]),
+    # Central cloud-scroll medallion
+    torus(0.0055, 0.0014, segs=16) | rot(90, 0, 0) | move(0, 0, plat_top + 0.016),
+]) | move(0, _side_apo, 0) | rot(0, 0, ang - 90)
+_bal_panels = [bal_panel(45 + k*45) for k in range(8) if k != 5]
+
+_col_r = 0.104
+_drum = revolve([(0.001, 0.0), (0.0142, 0.0), (0.0148, 0.004), (0.0122, 0.009), (0.0100, 0.012), (0.001, 0.012)], segs=22)
+_col_drums = [_drum | move(_col_r*cos(radians(22.5 + k*45)), _col_r*sin(radians(22.5 + k*45)), plat_top) for k in range(8)]
+_table = revolve([(0.001, 0.0), (0.018, 0.0), (0.014, 0.006), (0.009, 0.016), (0.013, 0.026), (0.032, 0.029), (0.032, 0.034), (0.001, 0.034)], segs=28) | move(0, 0, plat_top)
+_stool = revolve([(0.001, 0.0), (0.009, 0.0), (0.012, 0.010), (0.010, 0.020), (0.001, 0.020)], segs=20)
+_stools = [_stool | move(0.052*cos(radians(45 + i*90)), 0.052*sin(radians(45 + i*90)), plat_top) for i in range(4)]
+
+_platform = join([
+    polygon(8, _oct_r, 0.015) | rot(0, 0, 22.5) | move(0, 0, plat_z0 + 0.0075),
+    polygon(8, _oct_r - 0.013, 0.016) | rot(0, 0, 22.5) | move(0, 0, plat_z0 + 0.022),
+    polygon(8, _oct_r - 0.002, 0.013) | rot(0, 0, 22.5) | move(0, 0, plat_z0 + 0.0365),
+    polygon(8, _oct_r + 0.0035, 0.0045) | rot(0, 0, 22.5) | move(0, 0, plat_top - 0.0022),
+    _cheek_l, _cheek_r, _table
+] + _stairs + _bal_posts + _bal_panels + _col_drums + _stools) | rot(0, 0, pav_rot) | move(px, py, 0)
+jade_platform = (_platform | mat("marble", color="#dcd5c5", color2="#bfb7a5", shader="marble", scale=24, roughness=0.40, rough_var=0.18, subsurface=0.22, sss_radius=0.007, dirt=0.28)) if style == 0 else jW(_platform)
+
+_tea = join([
+    sphere(0.0065) | scale(1.0, 1.0, 0.78) | move(0, 0, plat_top + 0.0385),
+    cyl(0.0038, 0.002, segs=14) | move(0, 0, plat_top + 0.0435),
+    sphere(0.0015) | move(0, 0, plat_top + 0.045),
+    cyl(0.0012, 0.007, segs=10) | rot(0, 55, 0) | move(0.007, 0, plat_top + 0.040),
+    torus(0.0035, 0.001, segs=12) | rot(90, 0, 0) | move(-0.007, 0, plat_top + 0.039),
+    cyl(0.0025, 0.0028, segs=12) | move(0.014, 0.008, plat_top + 0.0354),
+    cyl(0.0025, 0.0028, segs=12) | move(-0.012, -0.011, plat_top + 0.0354),
+]) | rot(0, 0, pav_rot) | move(px, py, 0)
+tea_set = (_tea | mat("ceramic", color="#5e9678", roughness=0.18, clearcoat=0.75, subsurface=0.4, sss_radius=0.004)) if style == 0 else jG(_tea)
+
+# === 6. Aged Cinnabar Lacquer Columns, Openwork Fretwork, Painted Dougong, Rafters & Plaque ===
+_cols = [cyl(0.0086, col_h - 0.008, segs=24) | move(_col_r*cos(radians(22.5 + k*45)), _col_r*sin(radians(22.5 + k*45)), plat_top + 0.010 + (col_h - 0.008)/2) for k in range(8)]
+_bay_len = 2*_col_r*sin(radians(22.5))
+_bay_apo = _col_r*cos(radians(22.5))
+
+# Refined Chinese openwork lattice fascia (double-framed key-fret + carved corner spandrels)
+def bay_lintel(ang) = join([
+    box(_bay_len + 0.006, 0.0115, 0.012) | move(0, 0, eave1_z - 0.006),
+    box(_bay_len - 0.004, 0.0052, 0.0032) | move(0, 0, eave1_z - 0.032),
+    box(_bay_len - 0.004, 0.0046, 0.0026) | move(0, 0, eave1_z - 0.015),
+    # Fine vertical & inner key-fret bars
+    join([box(0.0020, 0.0036, 0.020) | move(u, 0, eave1_z - 0.022) for u in linspace(-_bay_len*0.40, _bay_len*0.40, 9)]),
+    box(_bay_len - 0.012, 0.0036, 0.0020) | move(0, 0, eave1_z - 0.0235),
+    # Stepped corner brackets (Queti)
+    box(0.015, 0.005, 0.006) | move(-_bay_len*0.39, 0, eave1_z - 0.035),
+    box(0.010, 0.005, 0.006) | move(-_bay_len*0.42, 0, eave1_z - 0.040),
+    box(0.015, 0.005, 0.006) | move(_bay_len*0.39, 0, eave1_z - 0.035),
+    box(0.010, 0.005, 0.006) | move(_bay_len*0.42, 0, eave1_z - 0.040),
+]) | move(0, _bay_apo, 0) | rot(0, 0, ang - 90)
+_lintels = [bay_lintel(45 + k*45) for k in range(8)]
+
+# Second-tier clerestory
+tier2_z0 = eave1_z + 0.056
+tier2_h = 0.038
+tier2_r = 0.070
+_t2_apo = tier2_r*cos(radians(22.5))
+_t2_bay = 2*tier2_r*sin(radians(22.5))
+_t2 = [cyl(0.0048, tier2_h, segs=16) | move(tier2_r*cos(radians(22.5 + k*45)), tier2_r*sin(radians(22.5 + k*45)), tier2_z0 + tier2_h/2) for k in range(8)] + [
+    join([
+        box(_t2_bay + 0.004, 0.008, 0.006) | move(0, 0, tier2_z0 + tier2_h - 0.003),
+        box(_t2_bay + 0.004, 0.008, 0.005) | move(0, 0, tier2_z0 + 0.0025),
+        join([box(0.0018, 0.0035, tier2_h - 0.008) | move(u, 0, tier2_z0 + tier2_h/2) for u in linspace(-_t2_bay*0.38, _t2_bay*0.38, 6)]),
+        box(_t2_bay - 0.004, 0.0035, 0.0018) | move(0, 0, tier2_z0 + tier2_h/2),
+    ]) | move(0, _t2_apo, 0) | rot(0, 0, 45 + k*45 - 90) for k in range(8)
+]
+_ceil = (polygon(8, _col_r + 0.005, 0.008) - polygon(8, _col_r - 0.014, 0.012)) | rot(0, 0, 22.5) | move(0, 0, eave1_z)
+
+_frame = join(_cols + _lintels + _t2 + [_ceil]) | rot(0, 0, pav_rot) | move(px, py, 0)
+vermilion_frame = (_frame | mat("lacquer", color="#7d1c13", roughness=0.34, rough_var=0.22, clearcoat=0.35, wear=0.10, dirt=0.28)) if style == 0 else jH(_frame)
+
+# Traditional Imperial Blue-Green Painted Dougong (Brackets) & Exposed Eave Rafters!
+def dougong_unit(z_base) = join([
+    box(0.013, 0.013, 0.005) | move(0, 0, z_base + 0.0025),
+    box(0.022, 0.015, 0.0045) | move(0, 0.003, z_base + 0.007),
+    box(0.030, 0.020, 0.0045) | move(0, 0.007, z_base + 0.0115),
+    box(0.009, 0.030, 0.0045) | move(0, 0.010, z_base + 0.0155),
+    # Small flanking bearing blocks (Sheng/Dou)
+    box(0.005, 0.005, 0.0035) | move(-0.011, 0.007, z_base + 0.015),
+    box(0.005, 0.005, 0.0035) | move(0.011, 0.007, z_base + 0.015),
+])
+_dg1 = [dougong_unit(eave1_z) | move(0, _col_r, 0) | rot(0, 0, 22.5 + k*45 - 90) for k in range(8)] + [dougong_unit(eave1_z) | move(0, _bay_apo, 0) | rot(0, 0, 45 + k*45 - 90) for k in range(8)]
+_dg2 = [dougong_unit(tier2_z0 + tier2_h - 0.004) | scale(0.70, 0.70, 0.70) | move(0, tier2_r, 0) | rot(0, 0, 22.5 + k*45 - 90) for k in range(8)]
+# Exposed eaves rafters fanning out beneath lower roof soffit
+_rafters = [
+    box(0.0032, 0.068, 0.0034) | rot(-14, 0, 0) | move(u, _bay_apo + 0.032, eave1_z + 0.018) | rot(0, 0, 45 + k*45 - 90)
+    for k in range(8) for u in linspace(-_bay_len*0.44, _bay_len*0.44, 7)
+]
+_dougong_all = join(_dg1 + _dg2 + _rafters) | rot(0, 0, pav_rot) | move(px, py, 0)
+painted_dougong = (_dougong_all | mat("wood", color="#24524a", color2="#183834", shader="noise", scale=55, roughness=0.42, rough_var=0.20, dirt=0.32)) if style == 0 else jW(_dougong_all)
+
+# Royal Nameplate Plaque hanging over the front entrance bay (tilted downward toward viewer)
+_sign_board = (box(0.044, 0.0045, 0.017) | bevel(all, 0.001, segs=2) | rot(-16, 0, 0) | move(0, -_bay_apo - 0.008, eave1_z - 0.018)) | rot(0, 0, pav_rot) | move(px, py, 0)
+sign_board = (_sign_board | mat("lacquer", color="#18161a", roughness=0.24, clearcoat=0.6)) if style == 0 else jD(_sign_board)
+_sign_trim = join([
+    box(0.046, 0.002, 0.002) | move(0, -0.0025, 0.008),
+    box(0.046, 0.002, 0.002) | move(0, -0.0025, -0.008),
+    box(0.002, 0.002, 0.018) | move(-0.022, -0.0025, 0),
+    box(0.002, 0.002, 0.018) | move(0.022, -0.0025, 0),
+    text3d("JADE", size=0.0078, depth=0.0020) | rot(90, 0, 0) | move(0, -0.0032, 0.0),
+]) | rot(-16, 0, 0) | move(0, -_bay_apo - 0.008, eave1_z - 0.018)
+
+_t2g = polygon(8, tier2_r - 0.006, tier2_h - 0.008) | rot(0, 0, 22.5) | move(0, 0, tier2_z0 + tier2_h/2) | rot(0, 0, pav_rot) | move(px, py, 0)
+tier2_glow = (_t2g | mat("paper", color="#f2d6a0", emissive="#ffae52", emission=1.3, roughness=0.6)) if style == 0 else jH(_t2g)
+
+_gold = [box(_bay_len - 0.006, 0.0122, 0.0024) | move(0, _bay_apo, eave1_z - 0.006) | rot(0, 0, 45 + k*45 - 90) for k in range(8)] + [torus(0.0089, 0.0013, segs=20) | move(_col_r*cos(radians(22.5 + k*45)), _col_r*sin(radians(22.5 + k*45)), plat_top + 0.013) for k in range(8)]
+gold_accents = join(_gold + [_sign_trim]) | rot(0, 0, pav_rot) | move(px, py, 0) | mat("gold", color="#cfa652", roughness=0.26, rough_var=0.14, aniso=0.35, dirt=0.22)
+
+_lan_z = eave1_z - 0.046
+_lg = polygon(8, 0.012, 0.022) | rot(0, 0, 22.5) | move(px, py, _lan_z)
+lantern_glow = (_lg | mat("paper", color="#f6d39a", emissive="#ff9c38", emission=2.2, roughness=0.5)) if style == 0 else jR(_lg)
+lantern_frame = join([
+    polygon(8, 0.016, 0.004) | rot(0, 0, 22.5) | move(px, py, _lan_z + 0.012),
+    polygon(8, 0.015, 0.0035) | rot(0, 0, 22.5) | move(px, py, _lan_z - 0.012),
+    cyl(0.0010, 0.034, segs=8) | move(px, py, _lan_z + 0.029),
+    cone(0.0034, 0.0010, 0.014, segs=12) | move(px, py, _lan_z - 0.021),
+] + [cyl(0.0010, 0.024, segs=8) | move(px + 0.0125*cos(radians(22.5 + k*45)), py + 0.0125*sin(radians(22.5 + k*45)), _lan_z) for k in range(8)]) | mat("gold", color="#c99e48", roughness=0.28)
+
+# === 7. Segmented Peacock-Glaze Double-Eave Roofs, Wadang Caps & Sculpted Ridge Beasts ===
+r1_r0 = tier2_r - 0.004
+r1_r1 = 0.172
+r1_z0 = tier2_z0 + 0.006
+r1_z1 = eave1_z + 0.020
+r1_sag = 0.006
+r1_lift = 0.011
+r1_flare = 0.011
+
+r2_r0 = 0.006
+r2_r1 = 0.128
+r2_z0 = tier2_z0 + tier2_h + 0.075
+r2_z1 = tier2_z0 + tier2_h + 0.004
+r2_sag = 0.010
+r2_lift = 0.012
+r2_flare = 0.011
+
+_roof1 = loft([roof_ring(u, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare, 0.0) for u in linspace(0.0, 1.0, 9)]
+    + [roof_ring(u, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare, -0.006) for u in [1.0, 0.65, 0.30, 0.0]], closed=false)
+_roof2 = loft([roof_ring(u, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare, 0.0) for u in linspace(0.0, 1.0, 10)]
+    + [roof_ring(u, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare, -0.0055) for u in [1.0, 0.65, 0.30, 0.0]], closed=false)
+
+# Bamboo-tile ribs with subtle overlapping collar bands (real Chinese Tongwa tile joints!)
+_tiles1 = [tube([(p[0], p[1], p[2] + 0.0022) for u in linspace(0.03, 1.0, 9) for p in [roof_pt(k, s, u, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]], r=0.0024, segs=8)
+    for k in range(8) for s in linspace(-0.86, 0.86, 11)]
+_tiles2 = [tube([(p[0], p[1], p[2] + 0.0021) for u in linspace(0.10, 1.0, 9) for p in [roof_pt(k, s, u, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]], r=0.0022, segs=8)
+    for k in range(8) for s in linspace(-0.82, 0.82, 8)]
+
+# Sweeping hip ridges with upturned tail scroll at the tip (no blunt cut-off!)
+_ridges1 = [tube(
+    [(p[0], p[1], p[2] + 0.0045) for u in linspace(0.0, 0.98, 11) for p in [roof_pt(k, -1.0, u, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]]
+    + [(p[0]*1.015, p[1]*1.015, p[2] + 0.0095) for p in [roof_pt(k, -1.0, 1.0, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]],
+    r=0.0046, segs=10) for k in range(8)]
+_ridges2 = [tube(
+    [(p[0], p[1], p[2] + 0.0042) for u in linspace(0.0, 0.98, 11) for p in [roof_pt(k, -1.0, u, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]]
+    + [(p[0]*1.018, p[1]*1.018, p[2] + 0.0090) for p in [roof_pt(k, -1.0, 1.0, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]],
+    r=0.0042, segs=10) for k in range(8)]
+
+# Same-glaze circular Wadang tile-end caps sealing every tube cleanly
+_caps1 = [
+    sphere(0.0025) | move(p[0], p[1], p[2] + 0.0022)
+    for k in range(8) for s in linspace(-0.86, 0.86, 11)
+    for p in [roof_pt(k, s, 1.0, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]
+]
+_caps2 = [
+    sphere(0.0023) | move(p[0], p[1], p[2] + 0.0021)
+    for k in range(8) for s in linspace(-0.82, 0.82, 8)
+    for p in [roof_pt(k, s, 1.0, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]
+]
+
+_roof = join([_roof1, _roof2] + _tiles1 + _tiles2 + _ridges1 + _ridges2 + _caps1 + _caps2) | rot(0, 0, pav_rot) | move(px, py, 0)
+jade_roof = (_roof | mat("ceramic", color="#205c4d", color2="#123a32", shader="noise", scale=45, roughness=0.28, rough_var=0.26, clearcoat=0.55, wear=0.08, dirt=0.35)) if style == 0 else jG(_roof)
+
+# Sculpted Imperial Gilded Finial + Miniature Mythical Ridge Beasts (Zoushou) + Corner Bells
+_finial = revolve([(0.0005, 0.0), (0.021, 0.0), (0.023, 0.004), (0.013, 0.010), (0.010, 0.014), (0.017, 0.022), (0.018, 0.028), (0.012, 0.036), (0.006, 0.040), (0.011, 0.046), (0.012, 0.052), (0.006, 0.060), (0.003, 0.064), (0.0038, 0.068), (0.0005, 0.078)], segs=28) | move(0, 0, r2_z0 - 0.004)
+def ridge_beast(s) = join([
+    box(0.0055*s, 0.0030*s, 0.0040*s) | move(0, 0, 0.0020*s),
+    sphere(0.0022*s) | move(0.0025*s, 0, 0.0055*s),
+    cone(0.0018*s, 0.0005*s, 0.0045*s, segs=8) | rot(0, -25, 0) | move(-0.0028*s, 0, 0.0050*s),
+])
+_beasts = [
+    ridge_beast(1.0) | rot(0, 0, 22.5 + k*45) | move(p[0], p[1], p[2] + 0.0085)
+    for k in range(8) for p in [roof_pt(k, -1.0, 0.90, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]
+] + [
+    ridge_beast(0.85) | rot(0, 0, 22.5 + k*45) | move(p[0], p[1], p[2] + 0.0080)
+    for k in range(8) for p in [roof_pt(k, -1.0, 0.88, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]
+]
+_bells = [join([cyl(0.0007, 0.012, segs=6) | move(p[0], p[1], p[2] - 0.011), cone(0.0036, 0.0016, 0.008, segs=12) | move(p[0], p[1], p[2] - 0.018)])
+    for k in range(8) for p in [roof_pt(k, -1.0, 0.99, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]]
+roof_gold = join([_finial] + _beasts + _bells) | rot(0, 0, pav_rot) | move(px, py, 0) | mat("gold", color="#cfa652", roughness=0.26, rough_var=0.14, aniso=0.40, wear=0.08, dirt=0.25)
+
+# === 8. Ancient Bonsai Pine with Gnarled Trunk, Sub-Branches & Dual-Tone Needle Clouds ===
+def limb(pts, r0, r1, n) = tube(bezier(pts, segs=n), r=[r0 + (r1 - r0)*(i/n) for i in range(n + 1)], segs=12)
+_trunk = join([
+    limb([(0.242, 0.135, 0.090), (0.272, 0.128, 0.168), (0.238, 0.105, 0.248), (0.262, 0.098, 0.320), (0.236, 0.088, 0.386)], 0.018, 0.006, 24),
+    limb([(0.260, 0.120, 0.188), (0.292, 0.058, 0.214), (0.292, -0.018, 0.204)], 0.0085, 0.0035, 14),
+    limb([(0.248, 0.102, 0.288), (0.198, 0.134, 0.328), (0.148, 0.158, 0.344)], 0.0068, 0.0030, 12),
+    limb([(0.260, 0.098, 0.328), (0.285, 0.086, 0.348), (0.298, 0.068, 0.354)], 0.0058, 0.0028, 10),
+    limb([(0.242, 0.092, 0.358), (0.214, 0.082, 0.376), (0.200, 0.078, 0.384)], 0.0046, 0.0024, 8),
+    # Exposed root flare gripping the cliff
+    limb([(0.242, 0.135, 0.098), (0.222, 0.125, 0.085), (0.208, 0.118, 0.068)], 0.007, 0.0025, 8),
+    limb([(0.242, 0.135, 0.098), (0.262, 0.145, 0.082), (0.272, 0.150, 0.065)], 0.0065, 0.0025, 8),
+])
+pine_trunk = (_trunk | mat("bark", color="#4d392b", color2="#241912", shader="noise", scale=80, roughness=0.92, dirt=0.45)) if style == 0 else jade(_trunk, "#78583a", "#a68258", "#683e1e", 0.005)
+
+def tuft(x, y, z, k) = cyl(0.0005, 0.0115, segs=4) | move(0, 0, 0.0057) | rot(54 + 18*rand(k, 5), 0, 0) | radial(8) | rot(0, 0, 45*rand(k, 9)) | move(x, y, z)
+def pad_tufts(cx, cy, cz, rx, ry, rz, n, sd) = [
+    tuft(cx + rx*sqrt((i + 0.5)/n)*cos(radians(i*137.5)), cy + ry*sqrt((i + 0.5)/n)*sin(radians(i*137.5)), cz + rz*(1 - (i + 0.5)/n), i + sd)
+    for i in range(n)
+]
+_pine_pads = [
+    (0.292, -0.020, 0.208, 0.054, 0.044, 0.013, 108, 100),
+    (0.284, 0.050, 0.220, 0.038, 0.031, 0.010, 60, 200),
+    (0.148, 0.158, 0.348, 0.052, 0.042, 0.013, 96, 300),
+    (0.298, 0.068, 0.358, 0.040, 0.032, 0.011, 64, 400),
+    (0.236, 0.088, 0.394, 0.058, 0.048, 0.015, 118, 500),
+    (0.200, 0.078, 0.385, 0.034, 0.028, 0.010, 50, 600),
+]
+_needles = join([t for (cx, cy, cz, rx, ry, rz, n, sd) in _pine_pads for t in pad_tufts(cx, cy, cz, rx, ry, rz, n, sd)])
+_cores = join([icosphere(1, 2) | scale(rx*0.90, ry*0.90, rz*0.72) | move(cx, cy, cz) for (cx, cy, cz, rx, ry, rz, n, sd) in _pine_pads])
+pine_needles = (_needles | mat("needle", color="#386334", color2="#4c7a42", shader="noise", scale=120, roughness=0.72, subsurface=0.16, sss_radius=0.002)) if style == 0 else jade(_needles, "#2d6b42", "#4b8c60", "#1c5732", 0.002)
+pine_cores = (_cores | mat("needle", color="#1e381b", roughness=0.92)) if style == 0 else jD(_cores)
+
+# === Museum Gallery Lighting, Rich Environment Gradient & Micro-Bevel Shading ===
+world(top="#181f28", horizon="#262c34", bottom="#12151a", strength=0.65)
+# Soft warm window-like key light from left-front (large softbox -> silky reflections, no plastic squares!)
+light("area", at=(-1.15, -0.35, 1.05), look=(0.04, 0.02, 0.22), color="#ffeed8", power=58, size=(1.15, 0.95))
+# Subtle cool sky fill from right
+light("area", at=(1.05, -0.40, 0.78), look=(0.04, 0.02, 0.22), color="#c8dcff", power=18, size=(0.95, 0.85))
+# Overhead rear rim to separate roof silhouette & finial
+light("area", at=(0.05, 0.75, 1.65), look=(0.04, 0.02, 0.22), color="#ffe0b5", power=42, size=(0.65, 0.55))
+# Warm lantern candle glow inside pavilion
+light("point", at=(px, py, _lan_z - 0.020), color="#ffa640", power=(0.38 + 0.05*sin(2*pi*t)) if style == 0 else 0.001, radius=0.012)
+
+_orbit = radians(-120 + 360*(frame/max(1, frames)))
+_cam_pos = (
+    (px + 1.04*cos(radians(240)), py + 1.04*sin(radians(240)), 0.74) if cam_mode == 0 else
+    (px + 0.42*cos(radians(242)), py + 0.42*sin(radians(242)), 0.38) if cam_mode == 1 else
+    (-0.40, -0.44, 0.23) if cam_mode == 2 else
+    (0.62, -0.70, 0.98) if cam_mode == 3 else
+    (0.04 + 1.04*cos(_orbit), 0.01 + 1.04*sin(_orbit), 0.70)
+)
+_cam_look = (
+    (0.04, 0.00, 0.19) if cam_mode == 0 else
+    (px, py, 0.285) if cam_mode == 1 else
+    (-0.14, -0.11, 0.075) if cam_mode == 2 else
+    (0.03, 0.01, 0.17) if cam_mode == 3 else
+    (0.04, 0.01, 0.20)
+)
+camera(_cam_pos, _cam_look, fov=(38 if cam_mode == 0 else 34 if cam_mode < 3 else 36), aperture=(0.0035 if (cam_mode == 1 or cam_mode == 2) else 0.0018))
+# round=0.0007 gives micro-beveled specular highlights on every architectural edge!
+render(size=(720, 540), spp=24, denoise=true, tonemap=agx, exposure=-0.22, bloom=0.10, round=0.0007, lens=0.12, ground=true)
+ground(color="#1a1f26", roughness=0.55)

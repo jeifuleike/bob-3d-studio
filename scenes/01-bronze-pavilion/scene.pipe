@@ -1,0 +1,353 @@
+# Museum Vitrine: Ancient Patinated Bronze Double-Eave Octagonal Pavilion
+# Authentic museum artifact with lotus-carved Sumeru base, diamond lattice,
+# flat Wadang & drip tiles, Boshan censer, and 4mm low-iron glass vitrine.
+# cam_mode: 0 = museum gallery hero (through glass), 1 = roof/eaves/plaque macro (inside glass),
+#           2 = lotus base/lattice/censer macro (inside glass), 3 = 360 turntable (with glass)
+cam_mode = 0
+
+# === Shared Dimensions (metres, degrees, Z up) ===
+pav_rot = -22.5
+plinth_h = 0.044
+ped_top = plinth_h + 0.044
+plat_z0 = ped_top
+plat_top = plat_z0 + 0.056
+col_h = 0.158
+eave1_z = plat_top + col_h
+
+# === Roof Curve Helpers ===
+def roof_pt(k, s, u, r0, r1, z0, z1, sag, lift, flare) = (
+    ((r0 + (r1 - r0)*u + flare*(u**2.4)*(s**2)) * ((1 - s)/2 * cos(radians(22.5 + k*45)) + (1 + s)/2 * cos(radians(67.5 + k*45)))),
+    ((r0 + (r1 - r0)*u + flare*(u**2.4)*(s**2)) * ((1 - s)/2 * sin(radians(22.5 + k*45)) + (1 + s)/2 * sin(radians(67.5 + k*45)))),
+    (z0 - (z0 - z1)*(1 - (max(0.0, 1.0 - u))**1.70) - sag*sin(pi*min(1.0, u)) + lift*(u**2.7)*(s**2))
+)
+def roof_ring(u, r0, r1, z0, z1, sag, lift, flare, dz=0) = [
+    (p[0], p[1], p[2] + dz)
+    for k in range(8) for j in range(4)
+    for p in [roof_pt(k, -1.0 + 0.5*j, u, r0, r1, z0, z1, sag, lift, flare)]
+]
+
+# === 1. Museum Display Plinth, Linen Deck & Octagonal Ebony Cushion Base ===
+# Lower museum gallery pedestal deck
+museum_deck = box(0.64, 0.64, plinth_h) | bevel(top_rim, 0.002, segs=2) | move(0, 0, plinth_h/2) | mat("fabric", color="#1b1c1f", roughness=0.92, sheen=0.12)
+# Fine brushed dark-steel glass seating channel frame around vitrine perimeter (0.50m square)
+_ch_o = box(0.514, 0.514, 0.014) | move(0, 0, plinth_h + 0.007)
+_ch_i = box(0.494, 0.494, 0.020) | move(0, 0, plinth_h + 0.008)
+vitrine_frame = (_ch_o - _ch_i) | mat("steel", color="#202226", metallic=0.88, roughness=0.34, aniso=0.5)
+
+# Museum angled specimen plaque on front-right of deck (inside vitrine) with fine engraved text
+_lbl_stand = box(0.076, 0.032, 0.004) | rot(32, 0, 0) | move(0.155, -0.188, plinth_h + 0.010)
+_lbl_face = box(0.070, 0.026, 0.0015) | rot(32, 0, 0) | move(0.155, -0.1895, plinth_h + 0.0122)
+_lbl_txt = join([
+    text3d("BRONZE PAVILION", size=0.0042, depth=0.0008) | move(0, 0.004, 0),
+    text3d("QING DYNASTY", size=0.0032, depth=0.0008) | move(0, -0.004, 0),
+]) | rot(32, 0, 0) | move(0.155, -0.1902, plinth_h + 0.0132)
+museum_label_base = join([_lbl_stand, _lbl_txt]) | mat("brass", color="#b89854", metallic=0.92, roughness=0.28, aniso=0.45)
+museum_label_face = _lbl_face | mat("stone", color="#141518", roughness=0.78)
+
+# Octagonal dark walnut/ebony cushion stand directly under the bronze pavilion
+_ped_r = 0.200
+_ped_feet = [
+    revolve([(0.001, 0.0), (0.014, 0.0), (0.017, 0.003), (0.012, 0.007), (0.018, 0.011), (0.001, 0.011)], segs=18)
+    | move((_ped_r - 0.020)*cos(radians(22.5 + k*45)), (_ped_r - 0.020)*sin(radians(22.5 + k*45)), plinth_h)
+    for k in range(8)
+]
+_ped_bot = polygon(8, _ped_r, 0.010) | rot(0, 0, 22.5) | move(0, 0, plinth_h + 0.014)
+_ped_waist = polygon(8, _ped_r - 0.015, 0.013) | rot(0, 0, 22.5) | move(0, 0, plinth_h + 0.025)
+_ped_top_slab = polygon(8, _ped_r + 0.003, 0.013) | rot(0, 0, 22.5) | move(0, 0, plinth_h + 0.0375)
+ebony_stand = join([_ped_bot, _ped_waist, _ped_top_slab] + _ped_feet) | rot(0, 0, pav_rot) | mat("wood", color="#241914", texture="../../assets/textures/walnut_diff.png", rough_tex="../../assets/textures/walnut_rough.png", bump_tex="../../assets/textures/walnut_bump.png", tscale=0.30, bump=0.55, roughness=0.38, clearcoat=0.25, dirt=0.32)
+
+# === 2. Ornate Sumeru Bronze Base with 64 Carved Lotus Petals & Diamond-Lattice Balustrade ===
+_oct_r = 0.148
+_apothem = _oct_r * cos(radians(22.5))
+_stair_w = 0.064
+_stairs = [
+    box(_stair_w, 0.014, (5 - i)*0.011) | move(0, -_apothem - 0.006 - i*0.0105, plat_z0 + (5 - i)*0.0055)
+    for i in range(5)
+]
+_cheek_pts = [(-_apothem, plat_top), (-_apothem - 0.056, plat_z0 + 0.009), (-_apothem - 0.056, plat_z0), (-_apothem, plat_z0)]
+_cheek_l = extrude2d(_cheek_pts, 0.0085) | rot(90, 0, 90) | move(-_stair_w/2 - 0.0042, 0, 0)
+_cheek_r = extrude2d(_cheek_pts, 0.0085) | rot(90, 0, 90) | move(_stair_w/2 + 0.0042, 0, 0)
+_drum_end = cyl(0.0078, 0.0092, axis="x", segs=18)
+_stair_ends = [_drum_end | move(sx*(_stair_w/2 + 0.0042), -_apothem - 0.058, plat_z0 + 0.0085) for sx in (-1, 1)]
+
+_p_bot = polygon(8, _oct_r + 0.006, 0.014) | rot(0, 0, 22.5) | move(0, 0, plat_z0 + 0.007)
+_p_low_lip = polygon(8, _oct_r - 0.003, 0.007) | rot(0, 0, 22.5) | move(0, 0, plat_z0 + 0.017)
+_p_waist = polygon(8, _oct_r - 0.014, 0.019) | rot(0, 0, 22.5) | move(0, 0, plat_z0 + 0.029)
+_p_up_lip = polygon(8, _oct_r - 0.003, 0.008) | rot(0, 0, 22.5) | move(0, 0, plat_z0 + 0.042)
+_p_top = polygon(8, _oct_r + 0.004, 0.010) | rot(0, 0, 22.5) | move(0, 0, plat_top - 0.005)
+
+# 64 Sculpted relief lotus petals (upper upright & lower inverted) ringing the Sumeru waist!
+_waist_apo = (_oct_r - 0.005) * cos(radians(22.5))
+_waist_len = 2 * (_oct_r - 0.008) * sin(radians(22.5))
+_lotus_relief = [
+    join([
+        # Upper row of upturned lotus petals
+        join([sphere(0.0065) | scale(0.75, 0.35, 1.35) | move(u, _waist_apo - 0.002, plat_z0 + 0.039) for u in linspace(-_waist_len*0.40, _waist_len*0.40, 8)]),
+        # Lower row of inverted lotus petals
+        join([sphere(0.0065) | scale(0.75, 0.35, 1.35) | move(u, _waist_apo - 0.002, plat_z0 + 0.019) for u in linspace(-_waist_len*0.40, _waist_len*0.40, 8)]),
+    ]) | rot(0, 0, 45 + k*45 - 90)
+    for k in range(8) if k != 5
+]
+
+# Ornate Diamond-Lattice (Linghua) Balustrade & Carved Lotus Posts
+_bal_r = 0.136
+_bal_post = revolve([(0.0005, 0.0), (0.0055, 0.0), (0.0055, 0.032), (0.0072, 0.034), (0.0040, 0.037), (0.0060, 0.0415), (0.0032, 0.0455), (0.0005, 0.0485)], segs=16)
+_bal_posts = [_bal_post | move(_bal_r*cos(radians(22.5 + k*45)), _bal_r*sin(radians(22.5 + k*45)), plat_top) for k in range(8)]
+_side_len = 2*_bal_r*sin(radians(22.5)) - 0.008
+_side_apo = _bal_r*cos(radians(22.5))
+
+def bal_panel(ang) = join([
+    # Molded top handrail & base sill
+    box(_side_len, 0.0070, 0.0052) | move(0, 0, plat_top + 0.031),
+    box(_side_len, 0.0088, 0.0062) | move(0, 0, plat_top + 0.0032),
+    # Inner framed border
+    box(_side_len - 0.008, 0.0040, 0.0022) | move(0, 0, plat_top + 0.0255),
+    box(_side_len - 0.008, 0.0040, 0.0022) | move(0, 0, plat_top + 0.0085),
+    # Diagonal Chinese diamond lattice (45 deg criss-cross)
+    join([box(0.0020, 0.0034, 0.024) | rot(0, 42, 0) | move(u, 0, plat_top + 0.017) for u in linspace(-_side_len*0.36, _side_len*0.36, 7)]),
+    join([box(0.0020, 0.0034, 0.024) | rot(0, -42, 0) | move(u, 0, plat_top + 0.017) for u in linspace(-_side_len*0.36, _side_len*0.36, 7)]),
+    # Central interlocking bronze ring medallion
+    torus(0.0068, 0.0014, segs=18) | rot(90, 0, 0) | move(0, 0, plat_top + 0.017),
+    torus(0.0034, 0.0011, segs=14) | rot(90, 0, 0) | move(0, 0, plat_top + 0.017),
+]) | move(0, _side_apo, 0) | rot(0, 0, ang - 90)
+_bal_panels = [bal_panel(45 + k*45) for k in range(8) if k != 5]
+
+# Carved Lotus-Drum Column Plinths
+_col_r = 0.112
+_drum = revolve([(0.001, 0.0), (0.0158, 0.0), (0.0164, 0.0045), (0.0132, 0.0098), (0.0106, 0.0135), (0.001, 0.0135)], segs=24)
+_col_drums = [_drum | move(_col_r*cos(radians(22.5 + k*45)), _col_r*sin(radians(22.5 + k*45)), plat_top) for k in range(8)]
+
+# === 3. Columns, Intricate Diamond-Fretwork Gualuo, Pendant Lotus Drops, Dougong & Double Rafters ===
+_cols = [cyl(0.0090, col_h - 0.008, segs=24) | move(_col_r*cos(radians(22.5 + k*45)), _col_r*sin(radians(22.5 + k*45)), plat_top + 0.011 + (col_h - 0.008)/2) for k in range(8)]
+_bay_len = 2*_col_r*sin(radians(22.5))
+_bay_apo = _col_r*cos(radians(22.5))
+
+_pendant_drop = revolve([(0.0005, 0.0), (0.0032, 0.003), (0.0018, 0.0065), (0.0038, 0.0105), (0.0024, 0.015), (0.0005, 0.015)], segs=12)
+
+def bay_lintel(ang) = join([
+    # Main upper architrave & secondary beam
+    box(_bay_len + 0.007, 0.0125, 0.013) | move(0, 0, eave1_z - 0.0065),
+    box(_bay_len - 0.004, 0.0056, 0.0034) | move(0, 0, eave1_z - 0.036),
+    box(_bay_len - 0.004, 0.0048, 0.0026) | move(0, 0, eave1_z - 0.016),
+    # Intricate diagonal diamond lattice fascia (no plain fence!)
+    join([box(0.0018, 0.0034, 0.025) | rot(0, 44, 0) | move(u, 0, eave1_z - 0.026) for u in linspace(-_bay_len*0.38, _bay_len*0.38, 8)]),
+    join([box(0.0018, 0.0034, 0.025) | rot(0, -44, 0) | move(u, 0, eave1_z - 0.026) for u in linspace(-_bay_len*0.38, _bay_len*0.38, 8)]),
+    # Pendant carved lotus drops (Chuilianzhu) flanking the archway
+    _pendant_drop | move(-_bay_len*0.30, 0, eave1_z - 0.050),
+    _pendant_drop | move(_bay_len*0.30, 0, eave1_z - 0.050),
+    # Stepped carved cloud spandrels (Queti)
+    box(0.017, 0.0052, 0.006) | move(-_bay_len*0.39, 0, eave1_z - 0.039),
+    box(0.011, 0.0052, 0.006) | move(-_bay_len*0.42, 0, eave1_z - 0.044),
+    box(0.017, 0.0052, 0.006) | move(_bay_len*0.39, 0, eave1_z - 0.039),
+    box(0.011, 0.0052, 0.006) | move(_bay_len*0.42, 0, eave1_z - 0.044),
+]) | move(0, _bay_apo, 0) | rot(0, 0, ang - 90)
+_lintels = [bay_lintel(45 + k*45) for k in range(8)]
+
+# Multi-tier Imperial Dougong brackets (3-tier cantilever)
+def dougong_unit(z_base) = join([
+    box(0.014, 0.014, 0.0052) | move(0, 0, z_base + 0.0026),
+    box(0.024, 0.016, 0.0046) | move(0, 0.0035, z_base + 0.0072),
+    box(0.034, 0.022, 0.0046) | move(0, 0.0075, z_base + 0.0118),
+    box(0.010, 0.034, 0.0046) | move(0, 0.011, z_base + 0.0162),
+    box(0.0055, 0.0055, 0.0038) | move(-0.013, 0.0075, z_base + 0.0155),
+    box(0.0055, 0.0055, 0.0038) | move(0.013, 0.0075, z_base + 0.0155),
+    box(0.0055, 0.0055, 0.0038) | move(0.0, 0.016, z_base + 0.0155),
+])
+_dg1 = [dougong_unit(eave1_z) | move(0, _col_r, 0) | rot(0, 0, 22.5 + k*45 - 90) for k in range(8)] + [dougong_unit(eave1_z) | move(0, _bay_apo, 0) | rot(0, 0, 45 + k*45 - 90) for k in range(8)]
+
+# Second-tier clerestory gallery with dense diamond lattice windows
+tier2_z0 = eave1_z + 0.060
+tier2_h = 0.042
+tier2_r = 0.075
+_t2_apo = tier2_r*cos(radians(22.5))
+_t2_bay = 2*tier2_r*sin(radians(22.5))
+_t2_core = polygon(8, tier2_r - 0.007, tier2_h - 0.008) | rot(0, 0, 22.5) | move(0, 0, tier2_z0 + tier2_h/2)
+_t2 = [cyl(0.0050, tier2_h, segs=16) | move(tier2_r*cos(radians(22.5 + k*45)), tier2_r*sin(radians(22.5 + k*45)), tier2_z0 + tier2_h/2) for k in range(8)] + [
+    join([
+        box(_t2_bay + 0.004, 0.0085, 0.0065) | move(0, 0, tier2_z0 + tier2_h - 0.0032),
+        box(_t2_bay + 0.004, 0.0085, 0.0055) | move(0, 0, tier2_z0 + 0.0028),
+        join([box(0.0018, 0.0035, tier2_h - 0.008) | move(u, 0, tier2_z0 + tier2_h/2) for u in linspace(-_t2_bay*0.40, _t2_bay*0.40, 7)]),
+        box(_t2_bay - 0.004, 0.0035, 0.0018) | move(0, 0, tier2_z0 + tier2_h*0.36),
+        box(_t2_bay - 0.004, 0.0035, 0.0018) | move(0, 0, tier2_z0 + tier2_h*0.64),
+    ]) | move(0, _t2_apo, 0) | rot(0, 0, 45 + k*45 - 90) for k in range(8)
+]
+_dg2 = [dougong_unit(tier2_z0 + tier2_h - 0.004) | scale(0.72, 0.72, 0.72) | move(0, tier2_r, 0) | rot(0, 0, 22.5 + k*45 - 90) for k in range(8)]
+
+# Dense double-row exposed flying rafters (11 per bay)
+_rafters = [
+    box(0.0028, 0.074, 0.0032) | rot(-14, 0, 0) | move(u, _bay_apo + 0.034, eave1_z + 0.019) | rot(0, 0, 45 + k*45 - 90)
+    for k in range(8) for u in linspace(-_bay_len*0.45, _bay_len*0.45, 11)
+]
+_ceil = (polygon(8, _col_r + 0.005, 0.008) - polygon(8, _col_r - 0.016, 0.012)) | rot(0, 0, 22.5) | move(0, 0, eave1_z)
+
+# Pure Chinese Ornate Cloud-Scroll & Meander Relief Plaque (NO English text!)
+_sign_board = box(0.052, 0.0050, 0.020) | bevel(all, 0.0012, segs=2) | rot(-15, 0, 0) | move(0, -_bay_apo - 0.009, eave1_z - 0.019)
+
+# Central Cast Bronze Boshan Incense Censer (no electric light inside!)
+_censer_base = revolve([(0.001, 0.0), (0.030, 0.0), (0.027, 0.005), (0.021, 0.011), (0.025, 0.017), (0.001, 0.017)], segs=28) | move(0, 0, plat_top)
+_censer_body = revolve([
+    (0.001, 0.0), (0.016, 0.0), (0.024, 0.008), (0.026, 0.019), (0.019, 0.026),
+    (0.022, 0.029), (0.017, 0.033), (0.013, 0.041), (0.008, 0.049), (0.003, 0.054), (0.001, 0.057)
+], segs=28) | move(0, 0, plat_top + 0.023)
+_censer_legs = [cyl(0.0030, 0.013, segs=12) | move(0.014*cos(radians(i*120)), 0.014*sin(radians(i*120)), plat_top + 0.021) for i in range(3)]
+_censer_ears = [torus(0.0070, 0.0017, segs=16) | rot(90, 0, 0) | move(sx*0.027, 0, plat_top + 0.045) for sx in (-1, 1)]
+# Non-lit cast bronze openwork hanging censer/lantern ornament in center ceiling
+_lan_z = eave1_z - 0.046
+_lan_orn = join([
+    polygon(8, 0.015, 0.004) | rot(0, 0, 22.5) | move(0, 0, _lan_z + 0.012),
+    polygon(8, 0.014, 0.0035) | rot(0, 0, 22.5) | move(0, 0, _lan_z - 0.012),
+    cyl(0.0011, 0.034, segs=8) | move(0, 0, _lan_z + 0.029),
+    cone(0.0036, 0.0010, 0.015, segs=12) | move(0, 0, _lan_z - 0.022),
+    revolve([(0.0005, 0.0), (0.009, 0.004), (0.011, 0.010), (0.009, 0.016), (0.0005, 0.020)], segs=16) | move(0, 0, _lan_z - 0.010),
+] + [cyl(0.0010, 0.024, segs=8) | move(0.0125*cos(radians(22.5 + k*45)), 0.0125*sin(radians(22.5 + k*45)), _lan_z) for k in range(8)])
+
+# === 4. Sweeping Double-Eave Patinated Bronze Roofs with Flat Wadang & Drip Tiles ===
+r1_r0 = tier2_r - 0.004
+r1_r1 = 0.184
+r1_z0 = tier2_z0 + 0.006
+r1_z1 = eave1_z + 0.021
+r1_sag = 0.007
+r1_lift = 0.013
+r1_flare = 0.012
+
+r2_r0 = 0.006
+r2_r1 = 0.136
+r2_z0 = tier2_z0 + tier2_h + 0.082
+r2_z1 = tier2_z0 + tier2_h + 0.005
+r2_sag = 0.011
+r2_lift = 0.014
+r2_flare = 0.012
+
+_roof1 = loft([roof_ring(u, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare, 0.0) for u in linspace(0.0, 1.0, 9)]
+    + [roof_ring(u, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare, -0.0065) for u in [1.0, 0.65, 0.30, 0.0]], closed=false)
+_roof2 = loft([roof_ring(u, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare, 0.0) for u in linspace(0.0, 1.0, 10)]
+    + [roof_ring(u, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare, -0.006) for u in [1.0, 0.65, 0.30, 0.0]], closed=false)
+
+_tiles1 = [tube([(p[0], p[1], p[2] + 0.0022) for u in linspace(0.03, 1.0, 9) for p in [roof_pt(k, s, u, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]], r=0.0024, segs=8)
+    for k in range(8) for s in linspace(-0.87, 0.87, 13)]
+_tiles2 = [tube([(p[0], p[1], p[2] + 0.0021) for u in linspace(0.10, 1.0, 9) for p in [roof_pt(k, s, u, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]], r=0.0022, segs=8)
+    for k in range(8) for s in linspace(-0.84, 0.84, 9)]
+
+_ridges1 = [tube(
+    [(p[0], p[1], p[2] + 0.0048) for u in linspace(0.0, 0.98, 11) for p in [roof_pt(k, -1.0, u, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]]
+    + [(p[0]*1.016, p[1]*1.016, p[2] + 0.0105) for p in [roof_pt(k, -1.0, 1.0, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]],
+    r=0.0046, segs=10) for k in range(8)]
+_ridges2 = [tube(
+    [(p[0], p[1], p[2] + 0.0044) for u in linspace(0.0, 0.98, 11) for p in [roof_pt(k, -1.0, u, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]]
+    + [(p[0]*1.018, p[1]*1.018, p[2] + 0.0098) for p in [roof_pt(k, -1.0, 1.0, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]],
+    r=0.0042, segs=10) for k in range(8)]
+
+# Flat circular lotus Wadang end-discs (replaces ugly spheres!) + inverted-triangle Dishui drip-tiles
+_wadang1 = [
+    cyl(0.0025, 0.0018, axis="y", segs=12) | rot(0, 0, 45 + k*45 - 90) | move(p[0], p[1], p[2] + 0.0022)
+    for k in range(8) for s in linspace(-0.87, 0.87, 13)
+    for p in [roof_pt(k, s, 1.0, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]
+]
+_wadang2 = [
+    cyl(0.0023, 0.0016, axis="y", segs=12) | rot(0, 0, 45 + k*45 - 90) | move(p[0], p[1], p[2] + 0.0021)
+    for k in range(8) for s in linspace(-0.84, 0.84, 9)
+    for p in [roof_pt(k, s, 1.0, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]
+]
+_drip1 = [
+    cone(0.0022, 0.0004, 0.0042, segs=4) | rot(180, 0, 45 + k*45) | move(p[0], p[1], p[2] - 0.0020)
+    for k in range(8) for s in linspace(-0.80, 0.80, 12)
+    for p in [roof_pt(k, s, 1.0, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]
+]
+
+# === Authentic Museum Patinated Ancient Bronze Materials (Cool Aged Bronze + Verdigris Crevices) ===
+bronze_body = join([
+    _p_bot, _p_low_lip, _p_waist, _p_up_lip, _p_top, _cheek_l, _cheek_r, _ceil, _t2_core, _sign_board,
+    _censer_base, _censer_body
+] + _stairs + _stair_ends + _lotus_relief + _bal_posts + _bal_panels + _col_drums + _cols + _lintels + _dg1 + _t2 + _dg2 + _rafters + _censer_legs) | rot(0, 0, pav_rot) | mat("bronze", color="#4e5446", metallic=0.86, rough_tex="../../assets/textures/metal_rough.png", bump_tex="../../assets/textures/metal_bump.png", tscale=0.06, bump=0.20, roughness=0.38, aniso=0.25, dirt=0.72, edge="#a8a482")
+
+bronze_roof = join([_roof1, _roof2] + _tiles1 + _tiles2 + _ridges1 + _ridges2 + _wadang1 + _wadang2 + _drip1) | rot(0, 0, pav_rot) | mat("bronze", color="#3b4d44", metallic=0.80, rough_tex="../../assets/textures/metal_rough.png", bump_tex="../../assets/textures/metal_bump.png", tscale=0.055, bump=0.22, roughness=0.40, aniso=0.30, dirt=0.78, edge="#8da18e")
+
+# Restrained Antique Parcel-Gilt Highlights (lotus finial, ridge beasts, bells, Chinese plaque relief, collars, censer ears)
+_finial_spire = revolve([
+    (0.0005, 0.0), (0.024, 0.0), (0.026, 0.004), (0.015, 0.010), (0.020, 0.016),
+    (0.012, 0.022), (0.019, 0.030), (0.020, 0.038), (0.013, 0.047), (0.007, 0.052),
+    (0.013, 0.057), (0.008, 0.061), (0.011, 0.065), (0.007, 0.069), (0.009, 0.073),
+    (0.005, 0.077), (0.007, 0.083), (0.0005, 0.094)
+], segs=32) | move(0, 0, r2_z0 - 0.004)
+_finial_petals = [sphere(0.0055) | scale(0.7, 0.45, 1.35) | move(0.019*cos(radians(i*30)), 0.019*sin(radians(i*30)), r2_z0 + 0.008) for i in range(12)]
+
+def ridge_beast(s) = join([
+    box(0.0058*s, 0.0032*s, 0.0042*s) | move(0, 0, 0.0021*s),
+    sphere(0.0024*s) | move(0.0026*s, 0, 0.0058*s),
+    cone(0.0019*s, 0.0005*s, 0.0048*s, segs=8) | rot(0, -25, 0) | move(-0.0029*s, 0, 0.0052*s),
+])
+_beasts = [
+    ridge_beast(1.0) | rot(0, 0, 22.5 + k*45) | move(p[0], p[1], p[2] + 0.0088)
+    for k in range(8) for p in [roof_pt(k, -1.0, 0.90, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]
+] + [
+    ridge_beast(0.85) | rot(0, 0, 22.5 + k*45) | move(p[0], p[1], p[2] + 0.0082)
+    for k in range(8) for p in [roof_pt(k, -1.0, 0.88, r2_r0, r2_r1, r2_z0, r2_z1, r2_sag, r2_lift, r2_flare)]
+]
+_bells = [join([cyl(0.0007, 0.012, segs=6) | move(p[0], p[1], p[2] - 0.011), cone(0.0038, 0.0017, 0.0085, segs=14) | move(p[0], p[1], p[2] - 0.018)])
+    for k in range(8) for p in [roof_pt(k, -1.0, 0.99, r1_r0, r1_r1, r1_z0, r1_z1, r1_sag, r1_lift, r1_flare)]]
+
+# Traditional Chinese Plaque Relief (double beaded frame + central lotus medallion + flanking cloud scrolls, zero English!)
+_sign_relief = join([
+    box(0.054, 0.0022, 0.0022) | move(0, -0.0028, 0.0095),
+    box(0.054, 0.0022, 0.0022) | move(0, -0.0028, -0.0095),
+    box(0.0022, 0.0022, 0.021) | move(-0.026, -0.0028, 0),
+    box(0.0022, 0.0022, 0.021) | move(0.026, -0.0028, 0),
+    # Central stylized cloud-lotus emblem & flanking symmetrical scroll rings
+    torus(0.0055, 0.0012, segs=18) | rot(90, 0, 0) | move(0, -0.0030, 0),
+    sphere(0.0026) | scale(1, 0.5, 1) | move(0, -0.0032, 0),
+    torus(0.0038, 0.0010, segs=14) | rot(90, 0, 0) | move(-0.012, -0.0030, 0),
+    torus(0.0038, 0.0010, segs=14) | rot(90, 0, 0) | move(0.012, -0.0030, 0),
+    box(0.004, 0.0018, 0.0016) | move(-0.019, -0.0030, 0),
+    box(0.004, 0.0018, 0.0016) | move(0.019, -0.0030, 0),
+]) | rot(-15, 0, 0) | move(0, -_bay_apo - 0.009, eave1_z - 0.019)
+
+_gold_bands = [box(_bay_len - 0.006, 0.0130, 0.0022) | move(0, _bay_apo, eave1_z - 0.0065) | rot(0, 0, 45 + k*45 - 90) for k in range(8)]
+_col_collars = [torus(0.0094, 0.0014, segs=22) | move(_col_r*cos(radians(22.5 + k*45)), _col_r*sin(radians(22.5 + k*45)), plat_top + 0.014) for k in range(8)]
+_bal_finials = [sphere(0.0030) | move(_bal_r*cos(radians(22.5 + k*45)), _bal_r*sin(radians(22.5 + k*45)), plat_top + 0.0485) for k in range(8)]
+
+antique_gilt = join([_finial_spire, _sign_relief, _lan_orn] + _finial_petals + _beasts + _bells + _gold_bands + _col_collars + _bal_finials + _censer_ears) | rot(0, 0, pav_rot) | mat("gold", color="#cca758", metallic=0.96, rough_tex="../../assets/textures/metal_rough.png", bump_tex="../../assets/textures/metal_bump.png", tscale=0.055, bump=0.14, roughness=0.24, aniso=0.35, dirt=0.38)
+
+# === 5. Museum Low-Iron Optical Glass Vitrine Case (4mm real wall thickness!) ===
+# Outer 0.50m x 0.50m x 0.58m box, hollowed inside to leave 4mm walls & top pane
+_vit_h = 0.585
+_vit_o = box(0.502, 0.502, _vit_h) | move(0, 0, plinth_h + _vit_h/2 + 0.004)
+_vit_i = box(0.494, 0.494, _vit_h - 0.004) | move(0, 0, plinth_h + _vit_h/2)
+# Hide glass only in ultra-close macro modes (1, 2) if desired; keep ON in hero (0) and turntable (3)!
+_vit_geom = (_vit_o - _vit_i) if (cam_mode == 0 or cam_mode == 3) else (box(0.001, 0.001, 0.001) | move(0, 0, -10))
+glass_vitrine = _vit_geom | mat("glass", color="#eef7f3", transmission=0.97, ior=1.51, roughness=0.006, depth=0.40)
+
+# === 6. Dark Museum Gallery Environment & Overhead Track Spotlights ===
+_cyc_prof = [
+    (0.001, -0.005), (1.50, -0.005), (1.75, 0.05), (1.95, 0.22), (2.08, 0.55), (2.15, 1.40),
+    (2.18, 1.40), (2.18, 0.55), (2.00, 0.20), (1.76, 0.02), (1.50, -0.02), (0.001, -0.02)
+]
+gallery_backdrop = revolve(_cyc_prof, segs=64) | mat("fabric", color="#0c0d10", roughness=0.95)
+
+_orbit = radians(-116 + 360*(frame/max(1, frames)))
+_cam_pos = (
+    (-0.52, -1.24, 0.50) if cam_mode == 0 else
+    (-0.15, -0.38, 0.34) if cam_mode == 1 else
+    (-0.17, -0.37, 0.21) if cam_mode == 2 else
+    (1.26*cos(_orbit), 1.26*sin(_orbit), 0.48)
+)
+_cam_look = (
+    (0.0, 0.0, 0.325) if cam_mode == 0 else
+    (0.0, 0.0, 0.340) if cam_mode == 1 else
+    (0.0, 0.0, 0.175) if cam_mode == 2 else
+    (0.0, 0.0, 0.325)
+)
+camera(_cam_pos, _cam_look, fov=(35 if cam_mode == 0 else 32), aperture=(0.0032 if cam_mode > 0 else 0.0016))
+
+# Dim museum hall HDRI for realistic subtle reflections on glass & bronze
+world(hdri="../../assets/textures/studio.hdr", rotation=25, strength=0.32)
+# Museum ceiling spotlights INSIDE the vitrine top + discreet front-corner fiber-optic fill lights
+# (illuminates eaves, plaque, diamond lattice, lotus petals & Boshan censer with zero glare on glass!)
+light("spot", at=(-0.18, -0.18, 0.615), look=(0.0, 0.0, 0.25), color="#fff1dc", power=22, angle=62, blend=0.55)
+light("spot", at=(0.18, 0.18, 0.615), look=(0.0, 0.0, 0.28), color="#ffe5c4", power=16, angle=58, blend=0.55)
+# Discreet museum fiber-optic side accent lights inside front corners to lift under-eave shadows
+light("area", at=(-0.22, -0.22, 0.26), look=(0.0, 0.0, 0.24), color="#fff0d6", power=3.2, size=(0.06, 0.22))
+light("area", at=(0.22, -0.22, 0.28), look=(0.0, 0.0, 0.26), color="#d4e4f7", power=1.8, size=(0.06, 0.22))
+# Exterior overhead gallery rim spotlight to catch the 4mm low-iron glass vitrine edges
+light("spot", at=(0.35, 0.75, 1.35), look=(0.0, 0.0, 0.32), color="#ffe8cc", power=45, angle=42, blend=0.50)
+
+photo(size=(760, 600), spp=32, bounces=12, denoise=true, tonemap=agx, exposure=0.05, round=0.0005, bloom=0.06, lens=0.10, ground=false)
