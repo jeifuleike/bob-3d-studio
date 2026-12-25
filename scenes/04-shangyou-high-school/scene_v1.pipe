@@ -1,0 +1,510 @@
+# 04 · Jiangxi Shangyou High School (Old / North Campus, Est. 1941)
+# High-detail architectural miniature built from real campus photos & Z=18 satellite imagery
+# Key engineering guarantees:
+#   - Analytical height function hill_z(x,y) drives BOTH the Feifeng Hill mesh AND every hillside tree -> ZERO floating trees
+#   - 3D roof tile ridges, recessed multi-bay window mullions, open-air colonnades, rooftop observatory dome,
+#     red-walled rostrum, 10 miniature basketball hoops, 2 soccer goals, 4 stadium floodlights, campus perimeter wall
+# cam_mode: 0 = classic SE panoramic hero, 1 = iconic Main Teaching Complex macro,
+#           2 = Main Gate & entrance avenue macro, 3 = hillside dorms, curved library & Feifeng Hill macro
+# for_glb:  0 = gallery backdrop ON, 1 = clean GLB export
+cam_mode = 0
+for_glb = 0
+
+# === Frame & Coordinate System (0.66m x 0.56m campus footprint) ===
+W = 0.66
+D = 0.56
+frame_h = 0.044
+campus_z = 0.044
+
+def gx(u) = ((u - 3.45) / 5.30) * W
+def gy(v) = ((v - 5.55) / 5.40) * D
+def gsx(du) = (du / 5.30) * W
+def gsy(dv) = (dv / 5.40) * D
+
+# === Analytical Feifeng Hill Elevation Function (Guarantees 100% Grounded Trees & Retaining Walls!) ===
+# Hill foot sweeps diagonally from west (y = 0.04) up to northeast (y = 0.16)
+def hill_foot_y(x) = 0.055 + (x + W*0.5) * 0.21
+def hill_elev(x, y) = (
+    0.0 if y <= hill_foot_y(x) else
+    min(0.115,
+        0.092 * (clamp((y - hill_foot_y(x)) / 0.175, 0.0, 1.0) ** 1.35)
+        * (0.86 + 0.24*sin((x + 0.22)*11.5) + 0.14*cos((x - 0.08)*21.0 + y*14.0))
+        * (1.0 - 0.18 * clamp((x - 0.16) / 0.18, 0.0, 1.0))
+    )
+)
+def hill_z(x, y) = campus_z + hill_elev(x, y)
+
+# === Reusable High-Detail Architectural Generators ===
+
+# 1. White colonnaded teaching/dorm building shell (recessed classroom core + floor slabs + railings + square columns)
+def colonnade_shell(w, d, h, floors=4, cols=12) = join(
+    [
+        # Recessed interior wall behind front veranda
+        box(w - 0.002, d * 0.68, h) | move(0, d * 0.16, h / 2),
+        # Ground stone plinth
+        box(w + 0.0014, d + 0.0014, 0.0018) | move(0, 0, 0.0009),
+        # Side gable/end walls
+        box(0.0018, d, h) | move(-w * 0.492, 0, h / 2),
+        box(0.0018, d, h) | move(w * 0.492, 0, h / 2),
+    ]
+    # Floor slabs + front open-air corridor parapet railings + cornice eaves
+    + [
+        join([
+            box(w + 0.0016, d + 0.0014, 0.0010) | move(0, 0, (i + 1) * (h / floors)),
+            box(w - 0.001, 0.0011, (h / floors) * 0.34) | move(0, -d * 0.48, i * (h / floors) + (h / floors) * 0.18),
+            # Top handrail cap on each balcony parapet
+            box(w - 0.001, 0.0015, 0.0004) | move(0, -d * 0.48, i * (h / floors) + (h / floors) * 0.36),
+        ])
+        for i in range(floors)
+    ]
+    # Regularly spaced front square veranda columns
+    + [
+        box(0.0016, 0.0016, h) | move(xoff, -d * 0.47, h / 2)
+        for xoff in linspace(-w * 0.48, w * 0.48, cols)
+    ]
+    # Rear structural pilasters
+    + [
+        box(0.0015, 0.0012, h) | move(xoff, d * 0.49, h / 2)
+        for xoff in linspace(-w * 0.48, w * 0.48, max(5, int(cols * 0.6)))
+    ]
+)
+
+# Dark glazed recessed window ribbon + vertical mullions inside the veranda
+def colonnade_windows(w, d, h, floors=4) = join([
+    box(w - 0.004, d * 0.70, (h / floors) * 0.54) | move(0, d * 0.15, (i + 0.58) * (h / floors))
+    for i in range(floors)
+])
+
+# Detailed Terracotta Pitched Roof WITH 3D Roof Ridge & Ribbed Tile Courses (no flat red plastic!)
+def tiled_pitched_roof(w, d, z_base, h_ridge, n_ribs=18) = join(
+    [
+        # Main pitched roof prism
+        extrude2d([(-d * 0.58, 0.0), (d * 0.58, 0.0), (0.0, h_ridge)], w + 0.005)
+        | rot(90, 0, 90) | move(-(w + 0.005) / 2, 0, z_base),
+        # Raised main horizontal ridge beam (Zhengji)
+        cyl(0.0011, w + 0.006, axis="x", segs=8) | move(0, 0, z_base + h_ridge + 0.0004),
+        # Gable end verge boards
+        box(0.0014, d * 1.16, 0.0014) | move(-w * 0.5 - 0.0022, 0, z_base + 0.0006),
+        box(0.0014, d * 1.16, 0.0014) | move(w * 0.5 + 0.0022, 0, z_base + 0.0006),
+    ]
+    # 3D Tile Ribs running down front and back slopes!
+    + [
+        tube([(xoff, -d * 0.57, z_base + 0.0003), (xoff, 0.0, z_base + h_ridge + 0.0003), (xoff, d * 0.57, z_base + 0.0003)], r=0.00045, segs=5)
+        for xoff in linspace(-w * 0.49, w * 0.49, n_ribs)
+    ]
+)
+
+# Detailed Red Pyramidal Pavilion Tower Cap with 4 Hip Ridges & Finial (for hillside dorm staircases)
+def tiled_pyramidal_cap(w, d, z_base, h_peak) = join([
+    loft([
+        [(-w*0.58, -d*0.58, z_base), (w*0.58, -d*0.58, z_base), (w*0.58, d*0.58, z_base), (-w*0.58, d*0.58, z_base)],
+        [(-w*0.30, -d*0.30, z_base + h_peak*0.52), (w*0.30, -d*0.30, z_base + h_peak*0.52), (w*0.30, d*0.30, z_base + h_peak*0.52), (-w*0.30, d*0.30, z_base + h_peak*0.52)],
+        [(-0.0007, -0.0007, z_base + h_peak), (0.0007, -0.0007, z_base + h_peak), (0.0007, 0.0007, z_base + h_peak), (-0.0007, 0.0007, z_base + h_peak)],
+    ], closed=false),
+    # 4 corner hip ridges
+    tube([(-w*0.58, -d*0.58, z_base + 0.0004), (0, 0, z_base + h_peak + 0.0004)], r=0.0007, segs=6),
+    tube([(w*0.58, -d*0.58, z_base + 0.0004), (0, 0, z_base + h_peak + 0.0004)], r=0.0007, segs=6),
+    tube([(w*0.58, d*0.58, z_base + 0.0004), (0, 0, z_base + h_peak + 0.0004)], r=0.0007, segs=6),
+    tube([(-w*0.58, d*0.58, z_base + 0.0004), (0, 0, z_base + h_peak + 0.0004)], r=0.0007, segs=6),
+    sphere(0.0014) | move(0, 0, z_base + h_peak + 0.0010),
+])
+
+# Signature Two-Tier Traditional Chinese Hip-and-Gable Pavilion Roof (with 3D ridges & tile ribs!)
+def chinese_double_roof(w, d, z_base, h_tier) = join(
+    [
+        # Lower sweeping eave tier
+        loft([
+            [(-w*0.60, -d*0.60, z_base), (w*0.60, -d*0.60, z_base), (w*0.60, d*0.60, z_base), (-w*0.60, d*0.60, z_base)],
+            [(-w*0.42, -d*0.40, z_base + h_tier*0.36), (w*0.42, -d*0.40, z_base + h_tier*0.36), (w*0.42, d*0.40, z_base + h_tier*0.36), (-w*0.42, d*0.40, z_base + h_tier*0.36)],
+        ], closed=false),
+        # Recessed clerestory neck
+        box(w*0.76, d*0.70, h_tier*0.30) | move(0, 0, z_base + h_tier*0.48),
+        # Upper sweeping hip-and-gable roof
+        loft([
+            [(-w*0.50, -d*0.48, z_base + h_tier*0.62), (w*0.50, -d*0.48, z_base + h_tier*0.62), (w*0.50, d*0.48, z_base + h_tier*0.62), (-w*0.50, d*0.48, z_base + h_tier*0.62)],
+            [(-w*0.28, -d*0.22, z_base + h_tier*0.88), (w*0.28, -d*0.22, z_base + h_tier*0.88), (w*0.28, d*0.22, z_base + h_tier*0.88), (-w*0.28, d*0.22, z_base + h_tier*0.88)],
+            [(-w*0.24, -0.001, z_base + h_tier*1.12), (w*0.24, -0.001, z_base + h_tier*1.12), (w*0.24, 0.001, z_base + h_tier*1.12), (-w*0.24, 0.001, z_base + h_tier*1.12)],
+        ], closed=false),
+        # Prominent top ridge beam + 4 upper & 4 lower corner ridges
+        cyl(0.0011, w*0.50, axis="x", segs=8) | move(0, 0, z_base + h_tier*1.14),
+        tube([(-w*0.60, -d*0.60, z_base + 0.0005), (-w*0.42, -d*0.40, z_base + h_tier*0.37)], r=0.0009, segs=6),
+        tube([(w*0.60, -d*0.60, z_base + 0.0005), (w*0.42, -d*0.40, z_base + h_tier*0.37)], r=0.0009, segs=6),
+        tube([(w*0.60, d*0.60, z_base + 0.0005), (w*0.42, d*0.40, z_base + h_tier*0.37)], r=0.0009, segs=6),
+        tube([(-w*0.60, d*0.60, z_base + 0.0005), (-w*0.42, d*0.40, z_base + h_tier*0.37)], r=0.0009, segs=6),
+        tube([(-w*0.50, -d*0.48, z_base + h_tier*0.63), (-w*0.24, 0.0, z_base + h_tier*1.13)], r=0.0009, segs=6),
+        tube([(w*0.50, -d*0.48, z_base + h_tier*0.63), (w*0.24, 0.0, z_base + h_tier*1.13)], r=0.0009, segs=6),
+        tube([(w*0.50, d*0.48, z_base + h_tier*0.63), (w*0.24, 0.0, z_base + h_tier*1.13)], r=0.0009, segs=6),
+        tube([(-w*0.50, d*0.48, z_base + h_tier*0.63), (-w*0.24, 0.0, z_base + h_tier*1.13)], r=0.0009, segs=6),
+    ]
+    # Front/back dense tile ribs on lower & upper tiers
+    + [
+        tube([(xoff, -d*0.59, z_base + 0.0004), (xoff*0.72, -d*0.40, z_base + h_tier*0.36)], r=0.00038, segs=5)
+        for xoff in linspace(-w*0.54, w*0.54, 23)
+    ]
+    + [
+        tube([(xoff, -d*0.47, z_base + h_tier*0.63), (xoff*0.52, 0.0, z_base + h_tier*1.12)], r=0.00038, segs=5)
+        for xoff in linspace(-w*0.44, w*0.44, 19)
+    ]
+)
+
+# Oval track polygon
+def oval_pts(a, r, n=24) = [
+    (a + r*cos(radians(ang)), r*sin(radians(ang))) for ang in linspace(-90, 90, n)
+] + [
+    (-a + r*cos(radians(ang)), r*sin(radians(ang))) for ang in linspace(90, 270, n)
+]
+
+# Multi-tiered organic micro-foliage tree (faceted crown clusters, NEVER smooth spheres!)
+def foliage_tree(x, y, z, s=1.0, sd=0) = join([
+    icosphere(0.0052*s, 1) | scale(1.15, 1.05, 0.80) | rot(10*rand(sd,1), 15*rand(sd,2), 45*rand(sd,3)) | flat() | move(x, y, z + 0.0072*s),
+    icosphere(0.0040*s, 1) | scale(1.05, 1.10, 0.78) | rot(-12*rand(sd,4), 8*rand(sd,5), 90*rand(sd,6)) | flat() | move(x + 0.0032*s, y - 0.0020*s, z + 0.0092*s),
+    icosphere(0.0038*s, 1) | scale(1.10, 0.95, 0.82) | rot(8*rand(sd,7), -14*rand(sd,8), 140*rand(sd,9)) | flat() | move(x - 0.0030*s, y + 0.0022*s, z + 0.0085*s),
+    icosphere(0.0032*s, 1) | scale(0.95, 0.95, 0.85) | flat() | move(x + 0.0005*s, y + 0.0010*s, z + 0.0112*s),
+])
+def tree_trunk(x, y, z, s=1.0) = cyl(0.0008*s, 0.0075*s, segs=6) | move(x, y, z + 0.0025*s)
+
+# Miniature basketball hoop stand
+def bball_hoop(x, y, ang) = join([
+    cyl(0.00045, 0.0068, segs=6) | move(0, 0, 0.0034),
+    box(0.0032, 0.0005, 0.0022) | move(0, 0.0012, 0.0062),
+]) | rot(0, 0, ang) | move(x, y, campus_z + 0.0012)
+
+# Miniature soccer goal frame
+def soccer_goal(x, y, ang) = join([
+    cyl(0.0004, 0.0042, segs=6) | move(0, -0.0065, 0.0021),
+    cyl(0.0004, 0.0042, segs=6) | move(0, 0.0065, 0.0021),
+    cyl(0.0004, 0.0135, axis="y", segs=6) | move(0, 0, 0.0042),
+]) | rot(0, 0, ang) | move(x, y, campus_z + 0.0016)
+
+# Stadium floodlight mast
+def floodlight(x, y, ang) = join([
+    cyl(0.0008, 0.036, segs=8) | move(0, 0, 0.018),
+    box(0.0065, 0.0018, 0.0032) | rot(-18, 0, 0) | move(0, 0, 0.036),
+]) | rot(0, 0, ang) | move(x, y, campus_z)
+
+# === 1. Carved Black Walnut Museum Display Frame & Brushed Brass Nameplate ===
+_fo = box(W + 0.042, D + 0.042, frame_h + 0.009) | bevel(vertical, 0.006, segs=4) | move(0, 0, (frame_h + 0.009)/2)
+_fc = box(W + 0.001, D + 0.001, frame_h + 0.025) | move(0, 0, frame_h/2 + 0.016)
+_ff = box(W + 0.014, D + 0.014, 0.010) | move(0, 0, 0.005)
+walnut_frame = join([_fo - _fc, _ff]) | mat("wood", color="#26150d", texture="../../assets/textures/walnut_diff.png", rough_tex="../../assets/textures/walnut_rough.png", bump_tex="../../assets/textures/walnut_bump.png", tscale=0.35, bump=0.45, roughness=0.34, clearcoat=0.32, dirt=0.25)
+
+_bo = box(W + 0.016, D + 0.016, 0.0016) | move(0, 0, frame_h + 0.0092)
+_bi = box(W + 0.006, D + 0.006, 0.005) | move(0, 0, frame_h + 0.0092)
+_plq = box(0.220, 0.004, 0.019) | bevel(all, 0.001, segs=2) | move(0, -(D/2 + 0.0215), 0.024)
+_ptx = text3d("SHANGYOU MIDDLE SCHOOL", size=0.0068, depth=0.0016) | rot(90, 0, 0) | move(0, -(D/2 + 0.0238), 0.024)
+brass_details = join([_bo - _bi, _plq, _ptx]) | mat("brass", color="#cfa658", metallic=0.94, rough_tex="../../assets/textures/metal_rough.png", tscale=0.14, roughness=0.26, aniso=0.45)
+
+# === 2. Analytical Feifeng Hill (Exact Surface Mesh, Zero Floating Trees!) & Ground ===
+# Build continuous hillside sheet across entire north band using hill_z(x, y)
+_hx_vals = linspace(-W/2, W/2, 44)
+_hy_vals = linspace(0.04, D/2, 26)
+_hill_rows = [[(x, y, hill_z(x, y)) for x in _hx_vals] for y in _hy_vals]
+feifeng_hill = (sheet(_hill_rows, t=0.018) | move(0, 0, -0.002)) | mat("leaf", color="#335130", color2="#223820", shader="noise", scale=45, roughness=0.92, dirt=0.42)
+
+# Campus paved ground base (subtle warm concrete/stone pavers, NOT blank white plastic)
+campus_ground = (box(W, D, campus_z - 0.010) | move(0, 0, (campus_z + 0.010)/2)) | mat("stone", color="#cfc9be", color2="#bfb8ac", shader="noise", scale=55, roughness=0.88, dirt=0.18)
+
+# Asphalt main road & campus avenues (distinct darker grey asphalt + sidewalks)
+_road_south = sweep([(-0.010, -0.0004), (0.010, -0.0004), (0.010, 0.0010), (-0.010, 0.0010)],
+    spline([
+        (-W/2, gy(3.92), campus_z + 0.0004),
+        (gx(1.8), gy(3.38), campus_z + 0.0004),
+        (gx(3.4), gy(3.12), campus_z + 0.0004),
+        (gx(4.7), gy(3.38), campus_z + 0.0004),
+        (gx(5.8), gy(3.98), campus_z + 0.0004),
+        (W/2, gy(4.25), campus_z + 0.0004),
+    ], n=6))
+_road_entry = box(0.020, gsy(2.80), 0.0013) | rot(0, 0, 4) | move(gx(5.05), gy(4.85), campus_z + 0.0005)
+_road_plaza = box(gsx(3.15), gsy(0.45), 0.0012) | move(gx(3.55), gy(5.76), campus_z + 0.0005)
+_road_east_pad = box(gsx(1.05), gsy(1.40), 0.0012) | move(gx(5.65), gy(4.85), campus_z + 0.0004)
+asphalt_roads = join([_road_south, _road_entry, _road_plaza, _road_east_pad]) | mat("stone", color="#565a60", color2="#4d5157", shader="noise", scale=140, roughness=0.88)
+
+# Campus green lawns with crisp stone garden curbs & subtle footpaths
+_lawn_boxes = [
+    (gx(5.68), gy(3.40), gsx(1.08), gsy(0.82)),
+    (gx(1.45), gy(3.25), gsx(0.84), gsy(0.64)),
+    (gx(3.55), gy(5.76), gsx(2.18), gsy(0.20)),
+    (gx(5.72), gy(5.52), gsx(0.88), gsy(0.48)),
+    (gx(5.75), gy(7.15), gsx(0.74), gsy(0.74)),
+]
+campus_lawns = join([box(w, d, 0.0014) | move(x, y, campus_z + 0.0007) for (x, y, w, d) in _lawn_boxes]) | mat("leaf", color="#44683c", color2="#35552f", shader="noise", scale=95, roughness=0.92)
+_lawn_curbs = [
+    (box(w + 0.0032, d + 0.0032, 0.0020) - box(w - 0.0004, d - 0.0004, 0.005)) | move(x, y, campus_z + 0.0010)
+    for (x, y, w, d) in _lawn_boxes
+]
+# Parking bay stripes on east courtyard pad
+_park_lines = [
+    box(0.016, 0.0007, 0.0005) | move(gx(5.78), gy(4.30 + i*0.14), campus_z + 0.0013)
+    for i in range(7)
+]
+
+# Perimeter campus boundary wall along south road (white stone piers + low dark iron fence)
+_wall_pts = [
+    (gx(1.45), gy(3.56)), (gx(2.15), gy(3.38)), (gx(2.85), gy(3.26)),
+    (gx(3.55), gy(3.23)), (gx(4.25), gy(3.34)), (gx(4.75), gy(3.52))
+]
+_wall_piers = [box(0.0022, 0.0022, 0.0065) | move(p[0], p[1], campus_z + 0.0032) for p in _wall_pts]
+_wall_bars = [
+    tube([(_wall_pts[i][0], _wall_pts[i][1], campus_z + 0.0022), (_wall_pts[i+1][0], _wall_pts[i+1][1], campus_z + 0.0022)], r=0.0008, segs=6)
+    for i in range(len(_wall_pts) - 1)
+]
+
+# === 3. 400m Track & Field, Striped Pitch, 2 Goals, 5 Basketball Courts + 10 Hoops, 4 Floodlights ===
+_trk_x = gx(3.74)
+_trk_y = gy(4.51)
+track_red = (extrude2d(oval_pts(gsx(0.63), gsy(0.71), 28), z0=campus_z, z1=campus_z + 0.0012) | move(_trk_x, _trk_y, 0)) | mat("ceramic", color="#b04938", roughness=0.88, dirt=0.14)
+
+_pitch = box(gsx(1.64), gsy(1.06), 0.0016) | move(_trk_x, _trk_y, campus_z + 0.0008)
+_bball_5 = [box(gsx(0.215), gsy(0.37), 0.0012) | move(gx(3.30 + i*0.265), gy(3.55), campus_z + 0.0006) for i in range(5)]
+_sw_court = box(gsx(0.42), gsy(0.36), 0.0012) | move(gx(1.46), gy(4.00), campus_z + 0.0006)
+sports_green = join([_pitch, _sw_court] + _bball_5) | mat("leaf", color="#49784a", color2="#3b663d", shader="stripes", scale=45, roughness=0.90)
+
+ne_pond = (box(gsx(0.84), gsy(0.70), 0.0014) | move(gx(4.60), gy(6.37), campus_z + 0.0006)) | mat("glass", color="#3f7370", transmission=0.55, ior=1.38, roughness=0.07, depth=0.015)
+west_blue_court = (box(gsx(0.54), gsy(0.48), 0.0013) | move(gx(2.10), gy(4.83), campus_z + 0.0007)) | mat("ceramic", color="#4872a0", roughness=0.84)
+
+# Crisp track lanes, soccer pitch lines, 2 goals, 10 basketball hoops & 4 floodlights
+_lane_1 = (extrude2d(oval_pts(gsx(0.63), gsy(0.68), 28), z0=campus_z + 0.0010, z1=campus_z + 0.0016) - extrude2d(oval_pts(gsx(0.63), gsy(0.671), 28), z0=campus_z + 0.0005, z1=campus_z + 0.0022)) | move(_trk_x, _trk_y, 0)
+_lane_2 = (extrude2d(oval_pts(gsx(0.63), gsy(0.625), 28), z0=campus_z + 0.0010, z1=campus_z + 0.0016) - extrude2d(oval_pts(gsx(0.63), gsy(0.616), 28), z0=campus_z + 0.0005, z1=campus_z + 0.0022)) | move(_trk_x, _trk_y, 0)
+_lane_3 = (extrude2d(oval_pts(gsx(0.63), gsy(0.565), 28), z0=campus_z + 0.0010, z1=campus_z + 0.0016) - extrude2d(oval_pts(gsx(0.63), gsy(0.556), 28), z0=campus_z + 0.0005, z1=campus_z + 0.0022)) | move(_trk_x, _trk_y, 0)
+_mid_l = box(0.0008, gsy(1.05), 0.0006) | move(_trk_x, _trk_y, campus_z + 0.0018)
+_ccir = torus(gsy(0.14), 0.00045, segs=24) | move(_trk_x, _trk_y, campus_z + 0.0018)
+_pen_l = (box(gsx(0.24), gsy(0.54), 0.0006) - box(gsx(0.215), gsy(0.515), 0.002)) | move(_trk_x - gsx(0.70), _trk_y, campus_z + 0.0018)
+_pen_r = (box(gsx(0.24), gsy(0.54), 0.0006) - box(gsx(0.215), gsy(0.515), 0.002)) | move(_trk_x + gsx(0.70), _trk_y, campus_z + 0.0018)
+_goals = [soccer_goal(_trk_x - gsx(0.81), _trk_y, 0), soccer_goal(_trk_x + gsx(0.81), _trk_y, 180)]
+_hoops = [bball_hoop(gx(3.30 + i*0.265), gy(3.39), 0) for i in range(5)] + [bball_hoop(gx(3.30 + i*0.265), gy(3.71), 180) for i in range(5)]
+_floods = [
+    floodlight(gx(2.58), gy(3.84), 35), floodlight(gx(4.88), gy(3.84), -35),
+    floodlight(gx(2.58), gy(5.16), 145), floodlight(gx(4.88), gy(5.16), -145)
+]
+track_markings = join([_lane_1, _lane_2, _lane_3, _mid_l, _ccir, _pen_l, _pen_r] + _goals + _hoops + _floods + _park_lines) | mat("ceramic", color="#f4f2ec", roughness=0.45)
+
+# === 4. ICONIC MAIN TEACHING COMPLEX (Exact Replica of North Campus Landmark!) ===
+_mc_x = gx(3.55); _mc_y = gy(5.46); _mc_w = gsx(2.26); _mc_d = gsy(0.32)
+_mc_h3 = 0.022; _mc_h4 = 0.0295
+
+_mc_wings_white = colonnade_shell(_mc_w, _mc_d, _mc_h3, floors=3, cols=21) | move(_mc_x, _mc_y, campus_z)
+_mc_center_white = colonnade_shell(gsx(0.70), _mc_d * 1.14, _mc_h4, floors=4, cols=7) | move(_mc_x, _mc_y - 0.001, campus_z)
+# White observatory dome on far-left wing roof (with viewing slit!)
+_mc_obs = join([
+    cyl(0.0056, 0.0075, segs=22) | move(_mc_x - _mc_w*0.42, _mc_y + 0.001, campus_z + _mc_h3 + 0.0042),
+    sphere(0.0056) | move(_mc_x - _mc_w*0.42, _mc_y + 0.001, campus_z + _mc_h3 + 0.0080),
+])
+# Stepped white concrete rostrum platform + front steps
+_mc_rostrum_plat = join([
+    box(gsx(0.66), gsy(0.18), 0.0030) | move(_mc_x, _mc_y - _mc_d*0.64, campus_z + 0.0015),
+    box(gsx(0.40), gsy(0.06), 0.0016) | move(_mc_x, _mc_y - _mc_d*0.95, campus_z + 0.0008),
+])
+# Red rostrum backdrop wall + vivid matte crimson national flag
+_mc_rostrum_red = box(gsx(0.50), 0.0020, 0.0075) | move(_mc_x, _mc_y - _mc_d*0.44, campus_z + 0.0052)
+_flag_pole = cyl(0.0005, 0.017, segs=8) | move(_mc_x + 0.014, _mc_y - _mc_d*0.42, campus_z + _mc_h4 + 0.0085)
+flag_crimson = (box(0.0082, 0.0006, 0.0052) | move(_mc_x + 0.0185, _mc_y - _mc_d*0.42, campus_z + _mc_h4 + 0.014)) | mat("fabric", color="#c41e1e", roughness=0.90)
+
+_mc_roof_red = join([
+    tiled_pitched_roof(_mc_w, _mc_d, campus_z + _mc_h3, 0.0068, n_ribs=56) | move(_mc_x, _mc_y, 0),
+    chinese_double_roof(gsx(0.72), _mc_d * 1.20, campus_z + _mc_h4, 0.0145) | move(_mc_x, _mc_y - 0.001, 0),
+])
+_mc_glass = join([
+    colonnade_windows(_mc_w, _mc_d, _mc_h3, floors=3) | move(_mc_x, _mc_y, campus_z),
+    colonnade_windows(gsx(0.70), _mc_d * 1.14, _mc_h4, floors=4) | move(_mc_x, _mc_y - 0.001, campus_z),
+])
+
+# === 5. ICONIC MODERN GREY-STONE MAIN GATE (Exact Photo Replica!) ===
+_gt_x = gx(5.08); _gt_y = gy(3.68); _gt_ang = 12
+_gate_stone = join([
+    box(0.0075, 0.0085, 0.023) | move(-0.021, 0, 0.0115),
+    box(0.013, 0.0105, 0.032) | move(0.021, 0, 0.016),
+    # Stepped horizontal portal crossbeam
+    box(0.058, 0.0085, 0.0065) | move(0.0, 0, 0.021),
+    box(0.026, 0.0090, 0.0028) | move(-0.002, 0, 0.0252),
+    # Guardhouse beside right pylon
+    box(0.017, 0.014, 0.0125) | move(0.034, 0.002, 0.0062),
+    box(0.019, 0.016, 0.0016) | move(0.034, 0.002, 0.0132),
+]) | rot(0, 0, _gt_ang) | move(_gt_x, _gt_y, campus_z)
+
+_gate_metal = join([
+    # Retractable metallic accordion gate lattice bars
+    join([box(0.0008, 0.0012, 0.0052) | move(xoff, 0, 0.0028) for xoff in linspace(-0.015, 0.013, 12)]),
+    box(0.030, 0.0014, 0.0008) | move(-0.001, 0, 0.0052),
+    # Properly sized & centered English lettering on the horizontal lintel beam (never overlaps right pylon!)
+    text3d("SHANGYOU MIDDLE SCHOOL", size=0.00165, depth=0.0007) | rot(90, 0, 0) | move(-0.0035, -0.0046, 0.0212),
+    # Vertical dark-metallic plaque strip on right pylon representing vertical "上犹中学"
+    box(0.0036, 0.0008, 0.017) | move(0.021, -0.0056, 0.018),
+]) | rot(0, 0, _gt_ang) | move(_gt_x, _gt_y, campus_z)
+
+# === 6. FOURTH TEACHING BLDG, WEST WINGS, HILLSIDE DORMS & CURVED SCIENCE/LIBRARY HALL ===
+# A. Fourth Teaching Building (5-story symmetrical white colonnaded + 4-column entrance portico + central gable + 3D tiled roof)
+_b4_x = gx(3.55); _b4_y = gy(6.05); _b4_w = gsx(1.85); _b4_d = gsy(0.28); _b4_h = 0.032
+_b4_white = join([
+    colonnade_shell(_b4_w, _b4_d, _b4_h, floors=5, cols=15),
+    box(gsx(0.44), 0.009, 0.0022) | move(0, -_b4_d*0.60, 0.0085),
+    join([cyl(0.0010, 0.0085, segs=8) | move(xoff, -_b4_d*0.66, 0.0042) for xoff in linspace(-gsx(0.17), gsx(0.17), 4)]),
+    # Central white triangular pediment below roofline
+    extrude2d([(-gsx(0.24), 0), (gsx(0.24), 0), (0, 0.0055)], 0.0025) | rot(90, 0, 0) | move(0, -_b4_d*0.48, _b4_h),
+]) | rot(0, 0, 2) | move(_b4_x, _b4_y, campus_z)
+_b4_glass = colonnade_windows(_b4_w, _b4_d, _b4_h, floors=5) | rot(0, 0, 2) | move(_b4_x, _b4_y, campus_z)
+_b4_roof = tiled_pitched_roof(_b4_w, _b4_d, campus_z + _b4_h, 0.0070, n_ribs=46) | rot(0, 0, 2) | move(_b4_x, _b4_y, 0)
+
+# B. 4-Story West Teaching Wing (with projecting red-roofed entrance porch)
+_bw_x = gx(1.92); _bw_y = gy(6.00); _bw_w = gsx(1.05); _bw_d = gsy(0.28); _bw_h = 0.026
+_bw_white = colonnade_shell(_bw_w, _bw_d, _bw_h, floors=4, cols=10) | rot(0, 0, 2) | move(_bw_x, _bw_y, campus_z)
+_bw_glass = colonnade_windows(_bw_w, _bw_d, _bw_h, floors=4) | rot(0, 0, 2) | move(_bw_x, _bw_y, campus_z)
+_bw_roof = join([
+    tiled_pitched_roof(_bw_w, _bw_d, campus_z + _bw_h, 0.0062, n_ribs=16),
+    tiled_pitched_roof(gsx(0.28), 0.011, campus_z + 0.0075, 0.0034, n_ribs=7) | move(0, -_bw_d*0.56, 0),
+]) | rot(0, 0, 2) | move(_bw_x, _bw_y, 0)
+
+# C. West-of-Track Courtyard Buildings (Motto Wing + 4F Wing)
+_wm_x = gx(1.42); _wm_y = gy(4.94); _wm_w = gsx(0.76); _wm_d = gsy(0.28); _wm_h = 0.021
+_wm_white = colonnade_shell(_wm_w, _wm_d, _wm_h, floors=3, cols=7) | move(_wm_x, _wm_y, campus_z)
+_wm_glass = colonnade_windows(_wm_w, _wm_d, _wm_h, floors=3) | move(_wm_x, _wm_y, campus_z)
+_wm_roof = tiled_pitched_roof(_wm_w, _wm_d, campus_z + _wm_h, 0.0056, n_ribs=12) | move(_wm_x, _wm_y, 0)
+
+_w2_x = gx(1.42); _w2_y = gy(4.36); _w2_w = gsx(0.78); _w2_d = gsy(0.28); _w2_h = 0.025
+_w2_white = colonnade_shell(_w2_w, _w2_d, _w2_h, floors=4, cols=7) | move(_w2_x, _w2_y, campus_z)
+_w2_glass = colonnade_windows(_w2_w, _w2_d, _w2_h, floors=4) | move(_w2_x, _w2_y, campus_z)
+_w2_roof = tiled_pitched_roof(_w2_w, _w2_d, campus_z + _w2_h, 0.0060, n_ribs=12) | move(_w2_x, _w2_y, 0)
+
+# D. Hillside 5-Story Dormitories with Signature Red Pyramidal Staircase Pavilion Roofs & Pale-Green Trim!
+def dorm_white_gen(u, v, wu, du, h, ang, z0) = join([
+    colonnade_shell(gsx(wu), gsy(du), h, floors=5, cols=max(7, int(wu*8))),
+    box(gsx(0.24), gsy(du)*1.10, h + 0.0045) | move(-gsx(wu)*0.28, 0, (h + 0.0045)/2),
+    box(gsx(0.24), gsy(du)*1.10, h + 0.0045) | move(gsx(wu)*0.28, 0, (h + 0.0045)/2),
+    # Retaining stone terrace base so hillside dorm sits solidly into Feifeng Hill
+    box(gsx(wu) + 0.006, gsy(du) + 0.008, 0.012) | move(0, 0, -0.006),
+]) | rot(0, 0, ang) | move(gx(u), gy(v), z0)
+
+def dorm_roof_gen(u, v, wu, du, h, ang, z0) = join([
+    tiled_pyramidal_cap(gsx(0.26), gsy(du)*1.14, h + 0.0045, 0.0088) | move(-gsx(wu)*0.28, 0, 0),
+    tiled_pyramidal_cap(gsx(0.26), gsy(du)*1.14, h + 0.0045, 0.0088) | move(gsx(wu)*0.28, 0, 0),
+    tiled_pitched_roof(gsx(wu), gsy(du), h, 0.0054, n_ribs=max(12, int(wu*12))),
+]) | rot(0, 0, ang) | move(gx(u), gy(v), z0)
+
+_d1_z = hill_z(gx(3.05), gy(6.68))
+_d1_white = dorm_white_gen(3.05, 6.68, 1.85, 0.28, 0.032, 9, _d1_z)
+_d1_glass = colonnade_windows(gsx(1.85), gsy(0.28), 0.032, floors=5) | rot(0, 0, 9) | move(gx(3.05), gy(6.68), _d1_z)
+_d1_roof  = dorm_roof_gen(3.05, 6.68, 1.85, 0.28, 0.032, 9, _d1_z)
+
+_d2_z = campus_z + 0.002
+_d2_white = dorm_white_gen(4.65, 6.95, 1.00, 0.28, 0.031, 4, _d2_z)
+_d2_glass = colonnade_windows(gsx(1.00), gsy(0.28), 0.031, floors=5) | rot(0, 0, 4) | move(gx(4.65), gy(6.95), _d2_z)
+_d2_roof  = dorm_roof_gen(4.65, 6.95, 1.00, 0.28, 0.031, 4, _d2_z)
+
+_d3_z = hill_z(gx(4.48), gy(7.68)) - 0.004
+_d3_white = dorm_white_gen(4.48, 7.68, 0.96, 0.30, 0.032, 14, _d3_z)
+_d3_glass = colonnade_windows(gsx(0.96), gsy(0.30), 0.032, floors=5) | rot(0, 0, 14) | move(gx(4.48), gy(7.68), _d3_z)
+_d3_roof  = dorm_roof_gen(4.48, 7.68, 0.96, 0.30, 0.032, 14, _d3_z)
+
+# E. Authentic 5-Story Curved-Facade Science / Library Hall (NO white barrel! Real L-plan with curved glazed corner!)
+_lib_x = gx(5.48); _lib_y = gy(6.25); _lib_h = 0.032
+_lib_white = join([
+    # Main rectangular north-south & east-west wing with solid vertical signage wall on left
+    box(gsx(0.62), gsy(0.46), _lib_h) | move(gsx(0.08), gsy(0.06), _lib_h/2),
+    # Quarter-curve corner atrium bay facing southwest plaza (with cantilevered cornice!)
+    cyl(gsx(0.28), _lib_h, segs=24) | move(-gsx(0.12), -gsx(0.08), _lib_h/2),
+    # Solid architectural end-fin wall (matches real photo left end wall)
+    box(0.0045, gsy(0.48), _lib_h + 0.003) | move(-gsx(0.24), gsy(0.04), (_lib_h + 0.003)/2),
+    # Cantilevered flat roof overhang + rooftop parapet
+    box(gsx(0.66), gsy(0.50), 0.0022) | move(gsx(0.08), gsy(0.06), _lib_h + 0.0011),
+    cyl(gsx(0.31), 0.0022, segs=24) | move(-gsx(0.12), -gsx(0.08), _lib_h + 0.0011),
+    # Vertical white mullions breaking up the curved glass curtain wall
+    join([box(0.0014, 0.0020, _lib_h) | move(-gsx(0.12) + gsx(0.285)*cos(radians(a)), -gsx(0.08) + gsx(0.285)*sin(radians(a)), _lib_h/2) for a in linspace(180, 300, 7)]),
+]) | rot(0, 0, 8) | move(_lib_x, _lib_y, campus_z)
+
+_lib_glass = join([
+    cyl(gsx(0.284), 0.0034, segs=24) | move(-gsx(0.12), -gsx(0.08), (i + 0.52)*(_lib_h/5))
+    for i in range(5)
+] + [
+    box(gsx(0.63), gsy(0.47), 0.0034) | move(gsx(0.08), gsy(0.06), (i + 0.52)*(_lib_h/5))
+    for i in range(5)
+]) | rot(0, 0, 8) | move(_lib_x, _lib_y, campus_z)
+
+# F. West-of-Track Double-Gable Dark-Slate Indoor Sports Hall
+_hall_white = join([
+    box(gsx(0.62), gsy(0.66), 0.016) | move(gx(2.16), gy(4.16), campus_z + 0.008),
+    # Side wall pilasters
+    join([box(0.0018, gsy(0.67), 0.016) | move(gx(2.16) + xoff, gy(4.16), campus_z + 0.008) for xoff in linspace(-gsx(0.28), gsx(0.28), 6)]),
+])
+_hall_roof = join([
+    tiled_pitched_roof(gsx(0.62), gsy(0.32), campus_z + 0.016, 0.0058, n_ribs=12) | move(gx(2.16), gy(4.32), 0),
+    tiled_pitched_roof(gsx(0.62), gsy(0.32), campus_z + 0.016, 0.0058, n_ribs=12) | move(gx(2.16), gy(4.00), 0),
+])
+
+# === Material Groups (Rich Architectural Tactility — No Flat Plastic!) ===
+campus_white = join([
+    _mc_wings_white, _mc_center_white, _mc_obs, _mc_rostrum_plat,
+    _b4_white, _bw_white, _wm_white, _w2_white,
+    _d1_white, _d2_white, _d3_white, _lib_white, _hall_white
+] + _wall_piers + _lawn_curbs) | mat("ceramic", color="#f2efe7", color2="#e4dfd4", shader="noise", scale=95, roughness=0.68, rough_var=0.18, subsurface=0.08, sss_radius=0.003, dirt=0.30)
+
+campus_red_roofs = join([
+    _mc_roof_red, _mc_rostrum_red,
+    _b4_roof, _bw_roof, _wm_roof, _w2_roof,
+    _d1_roof, _d2_roof, _d3_roof
+]) | mat("ceramic", color="#9a3425", color2="#75251a", shader="noise", scale=110, roughness=0.78, rough_var=0.20, dirt=0.40)
+
+dark_hall_roof = _hall_roof | mat("stone", color="#384049", color2="#2b3138", shader="noise", scale=75, roughness=0.68, dirt=0.30)
+
+campus_windows = join([
+    _mc_glass, _b4_glass, _bw_glass, _wm_glass, _w2_glass, _d1_glass, _d2_glass, _d3_glass
+]) | mat("glass", color="#22303e", metallic=0.22, roughness=0.12, clearcoat=0.85)
+
+teal_curtain_glass = _lib_glass | mat("glass", color="#356660", metallic=0.24, roughness=0.12, clearcoat=0.85)
+
+gate_masonry = _gate_stone | mat("stone", color="#84878a", color2="#6b6e72", shader="noise", scale=65, roughness=0.76, dirt=0.28)
+gate_steel = join([_gate_metal, _flag_pole] + _wall_bars) | mat("chrome", color="#cfd5dc", metallic=0.92, roughness=0.26)
+
+# === 7. 100% Grounded Mature Campus Trees & Dense Feifeng Hill Forest (Uses Exact hill_z!) ===
+_ground_tree_coords = [
+    # South avenue mature trees along basketball courts
+    (gx(2.15 + i*0.26), gy(3.45 - 0.14*sin(i*0.35)), campus_z, 1.05, i) for i in range(11)
+] + [
+    # East entry avenue trees from Main Gate northward
+    (gx(5.26), gy(3.98 + i*0.26), campus_z, 1.05, 20 + i) for i in range(8)
+] + [
+    # Central courtyard mature shade trees between Main Complex & Fourth Bldg
+    (gx(2.40 + i*0.34), gy(5.76), campus_z, 1.15, 40 + i) for i in range(8)
+] + [
+    # Trees framing SE & SW lawns
+    (gx(5.65), gy(3.35), campus_z, 1.20, 60), (gx(5.90), gy(3.55), campus_z, 1.10, 61),
+    (gx(5.72), gy(5.48), campus_z, 1.15, 62), (gx(5.92), gy(5.20), campus_z, 1.05, 63),
+    (gx(1.25), gy(3.30), campus_z, 1.15, 64), (gx(1.60), gy(3.25), campus_z, 1.05, 65),
+]
+# 340 Dense Feifeng Hill forest trees seated EXACTLY on analytical hill_z(x,y) - 0.003 (lush canopy blanketing the mountain!)
+_hill_tree_coords = [
+    (x, y, hill_z(x, y) - 0.0030, 1.30 + 0.75*rand(k, 4), 100 + k)
+    for k in range(340)
+    for x in [-W*0.48 + W*0.96*rand(k, 1)]
+    for y in [0.060 + (D*0.48 - 0.060)*rand(k, 2)]
+    if hill_elev(x, y) > 0.005
+]
+_all_trees = _ground_tree_coords + _hill_tree_coords
+tree_trunks = join([tree_trunk(x, y, z, s) for (x, y, z, s, sd) in _all_trees]) | mat("wood", color="#3e2c20", roughness=0.90)
+tree_canopies = join([foliage_tree(x, y, z, s, sd) for (x, y, z, s, sd) in _all_trees]) | mat("leaf", color="#3a5e34", color2="#243f21", shader="noise", scale=95, roughness=0.88, subsurface=0.10, sss_radius=0.002)
+
+# === 8. Museum Gallery Backdrop & Golden-Hour Architectural Daylight ===
+_cyc_prof = [
+    (0.001, -0.004), (1.35, -0.004), (1.58, 0.04), (1.78, 0.18), (1.92, 0.45), (1.98, 1.25),
+    (2.01, 1.25), (2.01, 0.45), (1.82, 0.16), (1.60, 0.01), (1.35, -0.02), (0.001, -0.02)
+]
+gallery_backdrop = (revolve(_cyc_prof, segs=64) if for_glb == 0 else (box(0.0001, 0.0001, 0.0001) | move(0, 0, 0.005))) | mat("plastic", color="#1b1f25", roughness=0.88)
+
+_cam_pos = (
+    (0.32, -0.82, 0.44) if cam_mode == 0 else
+    (0.02, -0.28, 0.145) if cam_mode == 1 else
+    (0.30, -0.39, 0.125) if cam_mode == 2 else
+    (-0.26, -0.78, 0.54)
+)
+_cam_look = (
+    (0.0, -0.01, 0.055) if cam_mode == 0 else
+    (_mc_x, _mc_y, 0.068) if cam_mode == 1 else
+    (_gt_x - 0.02, _gt_y + 0.02, 0.058) if cam_mode == 2 else
+    (0.0, 0.01, 0.055)
+)
+camera(_cam_pos, _cam_look, fov=(34 if cam_mode != 1 else 30), aperture=(0.0018 if (cam_mode == 1 or cam_mode == 2) else 0.0009))
+
+world(hdri="../../assets/textures/studio.hdr", rotation=35, strength=0.42)
+# Crisp low-angle golden afternoon raking light (carves 3D roof tiles, colonnades & Feifeng forest!)
+light("area", at=(-0.98, -0.62, 0.52), look=(0.0, 0.0, 0.06), color="#ffedd0", power=58, size=(0.45, 0.45))
+light("area", at=(0.88, 0.35, 0.85), look=(0.0, 0.0, 0.06), color="#c4dcf8", power=22, size=(0.85, 0.85))
+
+photo(size=(800, 600), spp=28, bounces=8, denoise=true, tonemap=agx, exposure=-0.24, round=0.0003, bloom=0.04, lens=0.06, ground=false)
